@@ -1,0 +1,262 @@
+"use client";
+
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { differenceInCalendarDays } from "date-fns";
+import { Activity, CalendarCheck, CloudDownload, Hand, Hourglass, MessageSquarePlus, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { FormatChip, FreshnessBadge, OverdueBadge, Pill } from "@/components/c3/badges";
+import {
+  EVENT_TYPE_LABELS,
+  computeToday,
+  daysQuiet,
+  formatDate,
+  formatDateTimeWithZone,
+  formatDayHeading,
+  formatTimeWithZone,
+  groupByDay,
+  isOverdue,
+  lastActivity,
+  parseDue,
+  relativeTime,
+} from "@/lib/derive";
+import { useC3, useDoc, useNow } from "@/lib/store/context";
+
+function TodaySection({
+  id,
+  title,
+  icon: Icon,
+  count,
+  children,
+}: {
+  id: string;
+  title: string;
+  icon: typeof Hand;
+  count?: number;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} aria-labelledby={`${id}-h`} className="grid content-start gap-3 rounded-xl border bg-card p-4 scroll-mt-24">
+      <h2 id={`${id}-h`} className="flex items-center gap-2 text-lg font-semibold">
+        <Icon aria-hidden="true" className="size-5" />
+        {title}
+        {count !== undefined ? (
+          <span className="rounded-full bg-surface px-2 text-sm font-medium text-muted-foreground">
+            {count}
+            <span className="sr-only"> {count === 1 ? "item" : "items"}</span>
+          </span>
+        ) : null}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Empty({ children }: { children: ReactNode }) {
+  return <div className="grid gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{children}</div>;
+}
+
+function OppLink({ id, company, role }: { id: string; company: string; role: string }) {
+  return (
+    <Link href={`/opportunity/?id=${id}`} className="font-medium underline-offset-2 hover:underline">
+      {company}
+      <span className="font-normal text-muted-foreground"> · {role}</span>
+    </Link>
+  );
+}
+
+export function TodayView() {
+  const doc = useDoc();
+  const now = useNow();
+  const { openCommand, isDemo, lastExportAt, enterDemo } = useC3();
+  if (!doc) return null;
+
+  const t = computeToday(doc, now);
+  const opp = (id: string) => doc.opportunities.find((o) => o.id === id);
+  const stale = doc.workspace.settings.staleAfterDays;
+  const needsBackup =
+    !isDemo &&
+    doc.opportunities.length > 0 &&
+    (!lastExportAt || differenceInCalendarDays(now, new Date(lastExportAt)) >= 7);
+
+  return (
+    <div className="mx-auto grid max-w-6xl gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Today</h1>
+          <p className="text-sm text-muted-foreground">
+            {new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(now)}
+          </p>
+        </div>
+        <Button size="lg" onClick={() => openCommand("new-opportunity")}>
+          <Plus aria-hidden="true" />
+          New opportunity
+        </Button>
+      </div>
+
+      {needsBackup ? (
+        <aside aria-label="Backup reminder" className="flex flex-wrap items-center gap-3 rounded-lg bg-notice-bg px-4 py-3 text-sm text-notice-fg">
+          <CloudDownload aria-hidden="true" className="size-5 shrink-0" />
+          <p className="flex-1">
+            {lastExportAt
+              ? `Your last backup was ${formatDate(new Date(lastExportAt))}.`
+              : "You haven't exported a backup yet."}{" "}
+            Your data lives only in this browser, so a quick export keeps it safe.
+          </p>
+          <Link href="/settings/#backup" className="font-medium underline underline-offset-2">
+            Export a backup
+          </Link>
+        </aside>
+      ) : null}
+
+      {doc.opportunities.length === 0 ? (
+        <section aria-labelledby="welcome-h" className="grid gap-3 rounded-xl border bg-card p-6">
+          <h2 id="welcome-h" className="text-lg font-semibold">
+            Welcome to C³
+          </h2>
+          <p className="text-sm">
+            Track every application, interview and follow-up in one place. Your data stays in this browser. Add your first
+            opportunity to get started, or look around with fictional demo data.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="lg" onClick={() => openCommand("new-opportunity")}>
+              <Plus aria-hidden="true" />
+              Add your first opportunity
+            </Button>
+            <Button size="lg" variant="outline" onClick={enterDemo}>
+              Try demo data
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <TodaySection id="interviews-week" title="Interviews today and this week" icon={CalendarCheck} count={t.interviewsThisWeek.length}>
+          {t.interviewsThisWeek.length ? (
+            <div className="grid gap-4">
+              {groupByDay(t.interviewsThisWeek, (i) => new Date(i.start)).map((g) => (
+                <div key={g.day.toISOString()} className="grid gap-2">
+                  <h3 className="text-sm font-semibold">{formatDayHeading(g.day, now)}</h3>
+                  <ul className="grid gap-2">
+                    {g.items.map((iv) => {
+                      const o = opp(iv.opportunityId);
+                      const start = new Date(iv.start);
+                      const round = o?.interviewRounds.find((r) => r.id === iv.roundId);
+                      return (
+                        <li key={iv.id} className="grid gap-1 rounded-lg border p-3 text-sm">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <time dateTime={iv.start} className="font-medium">
+                              {relativeTime(start)}, {formatTimeWithZone(start)}
+                            </time>
+                            <FormatChip format={iv.format} />
+                          </div>
+                          {o ? <OppLink id={o.id} company={o.company} role={o.roleTitle} /> : null}
+                          {round ? <p className="text-muted-foreground">Round: {round.name}</p> : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Empty>
+              <p>Nothing on deck. Good day to follow up on quiet leads.</p>
+              <p>
+                <a href="#going-quiet" className="font-medium text-foreground underline underline-offset-2">
+                  See who&apos;s going quiet
+                </a>
+              </p>
+            </Empty>
+          )}
+        </TodaySection>
+
+        <TodaySection id="your-move" title="Your move" icon={Hand} count={t.yourMove.length}>
+          {t.yourMove.length ? (
+            <ul className="grid gap-2">
+              {t.yourMove.map((o) => (
+                <li key={o.id} className="grid gap-1 rounded-lg border p-3 text-sm">
+                  <OppLink id={o.id} company={o.company} role={o.roleTitle} />
+                  <p>{o.nextAction ?? "Decide on a next step."}</p>
+                  <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                    {o.nextActionDue ? <span>Due {formatDate(parseDue(o.nextActionDue))}</span> : <span>No due date</span>}
+                    {isOverdue(o, now) ? <OverdueBadge /> : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty>
+              <p>Nothing is waiting on you. Nice.</p>
+              <p>
+                <button type="button" onClick={() => openCommand("log-event")} className="font-medium text-foreground underline underline-offset-2">
+                  Log an update
+                </button>{" "}
+                when you hear back, or add a new lead.
+              </p>
+            </Empty>
+          )}
+        </TodaySection>
+
+        <TodaySection id="going-quiet" title="Going quiet" icon={Hourglass} count={t.goingQuiet.length}>
+          <p className="text-sm text-muted-foreground">
+            Waiting on them with no activity for {stale} {stale === 1 ? "day" : "days"} or more.
+          </p>
+          {t.goingQuiet.length ? (
+            <ul className="grid gap-2">
+              {t.goingQuiet.map((o) => (
+                <li key={o.id} className="grid gap-2 rounded-lg border p-3 text-sm">
+                  <OppLink id={o.id} company={o.company} role={o.roleTitle} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FreshnessBadge days={daysQuiet(doc, o, now)} />
+                    <span className="text-muted-foreground">Last activity {formatDate(lastActivity(doc, o))}</span>
+                  </div>
+                  <div>
+                    <Button variant="outline" size="sm" onClick={() => openCommand("log-event", o.id)}>
+                      <MessageSquarePlus aria-hidden="true" />
+                      Log follow-up<span className="sr-only"> for {o.company}</span>
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty>
+              <p>Nobody has gone quiet. Everything you&apos;re waiting on has moved in the last {stale} days.</p>
+            </Empty>
+          )}
+        </TodaySection>
+
+        <TodaySection id="recent-activity" title="Recent activity" icon={Activity} count={t.recentActivity.length}>
+          <p className="text-sm text-muted-foreground">The last 7 days.</p>
+          {t.recentActivity.length ? (
+            <ul className="grid gap-2">
+              {t.recentActivity.slice(0, 15).map((ev) => {
+                const o = opp(ev.opportunityId);
+                const d = new Date(ev.date);
+                return (
+                  <li key={ev.id} className="grid gap-1 rounded-lg border p-3 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Pill tone="chip" icon={Activity}>
+                        {EVENT_TYPE_LABELS[ev.type]}
+                      </Pill>
+                      <time dateTime={ev.date} className="text-muted-foreground">
+                        {formatDateTimeWithZone(d)} ({relativeTime(d)})
+                      </time>
+                    </div>
+                    {o ? <OppLink id={o.id} company={o.company} role={o.roleTitle} /> : null}
+                    {ev.summary ? <p>{ev.summary}</p> : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <Empty>
+              <p>No activity logged this week. Press N to log an application, email or call.</p>
+            </Empty>
+          )}
+        </TodaySection>
+      </div>
+    </div>
+  );
+}
