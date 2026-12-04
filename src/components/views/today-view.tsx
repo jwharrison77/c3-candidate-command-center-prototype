@@ -80,7 +80,7 @@ export function TodayView() {
     (!lastExportAt || differenceInCalendarDays(now, new Date(lastExportAt)) >= 7);
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-6">
+    <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Today</h1>

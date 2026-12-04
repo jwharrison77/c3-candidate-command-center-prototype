@@ -49,7 +49,7 @@ export function ImportPanel() {
     : [];
 
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 gap-2">
       <label htmlFor={inputId} className="text-sm font-medium">
         Backup file (.json)
       </label>
@@ -61,7 +61,7 @@ export function ImportPanel() {
         aria-describedby={error ? errorId : undefined}
         aria-invalid={error ? true : undefined}
         onChange={(e) => onFile(e.target.files?.[0])}
-        className="max-w-full text-sm file:mr-3 file:min-h-9 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:text-sm file:font-medium file:text-foreground"
+        className="w-full min-w-0 max-w-full text-sm file:mr-3 file:min-h-9 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:text-sm file:font-medium file:text-foreground"
       />
       {error ? (
         <p id={errorId} role="alert" className="text-sm font-medium text-destructive">

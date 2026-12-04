@@ -103,7 +103,7 @@ export function InterviewsView() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-6">
+    <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Interviews</h1>

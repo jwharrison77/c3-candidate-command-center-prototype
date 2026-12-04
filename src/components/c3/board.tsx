@@ -218,7 +218,7 @@ export function Board({ columns, prospecting, onOpen, label }: BoardProps) {
           },
         }}
       >
-        <div className="flex min-h-[60vh] gap-3 overflow-x-auto pb-4" role="presentation">
+        <div className="relative flex min-h-[60vh] gap-3 overflow-x-auto pb-4" role="presentation">
           {prospecting ? (
             prospectingOpen ? (
               <div className="flex w-64 shrink-0 flex-col gap-3 rounded-xl border border-dashed bg-surface p-2">

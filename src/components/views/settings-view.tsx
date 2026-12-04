@@ -23,7 +23,7 @@ const DEFAULT_IDS = new Set(DEFAULT_STAGES.map((s) => s.id));
 
 function Card({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="grid gap-4 rounded-xl border bg-card p-4 scroll-mt-24">
+    <section id={id} aria-labelledby={`${id}-h`} className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-xl border bg-card p-4 scroll-mt-24">
       <div className="grid gap-1">
         <h2 id={`${id}-h`} className="text-lg font-semibold">
           {title}
@@ -59,7 +59,7 @@ export function SettingsView() {
   const settings = doc.workspace.settings;
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-6">
+    <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
       <h1 className="text-2xl font-semibold">Settings</h1>
 
       <Card id="general" title="General">
@@ -77,7 +77,7 @@ export function SettingsView() {
           checked={settings.hideComp}
           onChange={(on) => guard((r) => r.updateSettings({ hideComp: on }), () => (on ? "Compensation hidden" : "Compensation shown"))}
         />
-        <fieldset className="grid gap-2">
+        <fieldset className="grid min-w-0 gap-2">
           <legend className="text-sm font-medium">Theme</legend>
           <div className="flex flex-wrap gap-4">
             {(["system", "light", "dark"] as ThemePreference[]).map((t) => (
@@ -131,7 +131,7 @@ export function SettingsView() {
                 : "You haven't exported yet."}
           </p>
         </div>
-        <div className="grid gap-2 border-t pt-4">
+        <div className="grid min-w-0 gap-2 border-t pt-4">
           <h3 className="text-sm font-semibold">Import JSON</h3>
           <p className="text-sm text-muted-foreground">Restores a backup. You&apos;ll see what&apos;s in the file and confirm before anything is replaced.</p>
           <ImportPanel />
@@ -192,7 +192,7 @@ function StageEditor() {
       {STAGE_GROUPS.map((g) => {
         const group = stages.filter((s) => s.group === g);
         return (
-          <fieldset key={g} className="grid gap-2">
+          <fieldset key={g} className="grid min-w-0 gap-2">
             <legend className="mb-1 text-sm font-semibold">{GROUP_LABELS[g]}</legend>
             <ol className="grid gap-2">
               {group.map((stage, i) => {
