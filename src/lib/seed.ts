@@ -204,7 +204,7 @@ export function buildSeed(now: Date = new Date()): C3Document {
   ev(stonebridge, "feedback", 2, "Take-home received well.", "Email");
   interview(stonebridge, at(4, 11, 30), 1, "Recorded", ["Async video review"], "Record a 10 minute walkthrough of the take-home.");
 
-  const vantafield = opp({ company: "Vantafield Security", roleTitle: "Principal Product Manager", stageId: STAGE_IDS.offer, source: "Email", ballInCourt: "me", nextAction: "Review the offer and draft a counter", nextActionDue: dateOnly(2), contactIds: [sofia.id], resumeVersionId: rLeader.id, interviewRounds: rounds(3), workMode: "Hybrid", location: "Seattle, WA", comp: comp({ rateType: "salary", baseMin: 188000, baseMax: 188000, bonus: "12% target", equity: "0.08% over 4 years", benefitsNotes: "Full medical, $2k learning budget", pto: "20 days", source: "Offer letter" }) });
+  const vantafield = opp({ company: "Vantafield Security", roleTitle: "Principal Product Manager", stageId: STAGE_IDS.offer, source: "Email", ballInCourt: "me", nextAction: "Review the offer and draft a counter", nextActionDue: dateOnly(2), contactIds: [sofia.id], resumeVersionId: rLeader.id, interviewRounds: rounds(3), workMode: "Hybrid", location: "Seattle, WA", comp: comp({ rateType: "salary", baseMin: 188000, baseMax: 188000, bonus: "12% target", equity: "0.08% over 4 years", benefitsNotes: "Full medical, $2k learning budget", pto: "Twenty days per year", source: "Offer letter" }) });
   ev(vantafield, "outreach", 30, "Sofia reached out about the principal role.", "Email");
   ev(vantafield, "interview", 10, "Final round onsite.", "Onsite");
   ev(vantafield, "offer", 1, "Verbal offer from Sofia; written offer to follow.", "Phone");

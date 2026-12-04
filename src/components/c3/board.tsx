@@ -59,6 +59,9 @@ export function Board({ columns, prospecting, onOpen, label }: BoardProps) {
   });
   const [prospectingOpen, setProspectingOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
+  // Last stage announced during a drag, so "Picked up…" instructions aren't
+  // immediately replaced by "over <the column it started in>".
+  const lastOver = useRef<string | null>(null);
   const regionRef = useRef<HTMLHeadingElement>(null);
 
   const visibleStages = useMemo(
@@ -66,6 +69,7 @@ export function Board({ columns, prospecting, onOpen, label }: BoardProps) {
     [columns, prospecting, prospectingOpen],
   );
   const orderRef = useRef<string[]>([]);
+  const keyboardTarget = useRef<string | null>(null);
   useLayoutEffect(() => {
     orderRef.current = visibleStages.map((s) => s.id);
   }, [visibleStages]);
@@ -74,15 +78,17 @@ export function Board({ columns, prospecting, onOpen, label }: BoardProps) {
   const coordinateGetter = useCallback<KeyboardCoordinateGetter>((event, { context }) => {
     if (!ARROWS.includes(event.code)) return undefined;
     event.preventDefault();
-    const { active, over, collisionRect, droppableRects } = context;
+    const { active, collisionRect, droppableRects } = context;
     if (!active || !collisionRect) return undefined;
     const order = orderRef.current;
-    const currentId = (over?.id as string | undefined) ?? (active.data.current?.stageId as string);
+    // Track the target ourselves: `over` lags a render behind fast key presses.
+    const currentId = keyboardTarget.current ?? (active.data.current?.stageId as string);
     const idx = order.indexOf(currentId);
     const step = event.code === "ArrowLeft" || event.code === "ArrowUp" ? -1 : 1;
     const targetId = order[Math.min(order.length - 1, Math.max(0, idx + step))];
     const rect = targetId ? droppableRects.get(targetId) : undefined;
     if (!rect) return undefined;
+    keyboardTarget.current = targetId;
     return {
       x: rect.left + rect.width / 2 - collisionRect.width / 2,
       y: rect.top + 4,
@@ -160,14 +166,22 @@ export function Board({ columns, prospecting, onOpen, label }: BoardProps) {
   const announcements: Announcements = {
     onDragStart: ({ active }) =>
       `Picked up ${companyOf(active.id)}. Use the arrow keys to move between stages, Space or Enter to drop, Escape to cancel.`,
-    onDragOver: ({ active, over }) =>
-      over ? `${companyOf(active.id)} is over ${stageName(over.id)}.` : `${companyOf(active.id)} is not over a stage.`,
+    onDragOver: ({ active, over }) => {
+      const id = over ? String(over.id) : null;
+      if (id === lastOver.current) return undefined;
+      lastOver.current = id;
+      return id ? `${companyOf(active.id)} is over ${stageName(id)}.` : `${companyOf(active.id)} is not over a stage.`;
+    },
     // The app's own live region announces the completed move.
     onDragEnd: ({ over }) => (over ? undefined : "Dropped outside a stage. Nothing moved."),
     onDragCancel: ({ active }) => `Move cancelled. ${companyOf(active.id)} stayed put.`,
   };
 
-  const onDragStart = (e: DragStartEvent) => setActiveId(String(e.active.id));
+  const onDragStart = (e: DragStartEvent) => {
+    lastOver.current = (e.active.data.current?.stageId as string | undefined) ?? null;
+    keyboardTarget.current = lastOver.current;
+    setActiveId(String(e.active.id));
+  };
   const onDragEnd = (e: DragEndEvent) => {
     setActiveId(null);
     const opp = doc.opportunities.find((o) => o.id === e.active.id);
@@ -218,10 +232,10 @@ export function Board({ columns, prospecting, onOpen, label }: BoardProps) {
           },
         }}
       >
-        <div className="relative flex min-h-[60vh] gap-3 overflow-x-auto pb-4" role="presentation">
+        <div className="relative flex min-h-[60vh] flex-wrap items-start gap-3 pb-4" role="presentation">
           {prospecting ? (
             prospectingOpen ? (
-              <div className="flex w-64 shrink-0 flex-col gap-3 rounded-xl border border-dashed bg-surface p-2">
+              <div className="flex min-w-48 flex-1 basis-48 flex-col gap-3 self-stretch rounded-xl border border-dashed bg-surface p-2">
                 <button
                   type="button"
                   aria-expanded="true"
@@ -248,7 +262,7 @@ export function Board({ columns, prospecting, onOpen, label }: BoardProps) {
                 </div>
               </div>
             ) : (
-              <div className="shrink-0">
+              <div className="shrink-0 self-stretch">
                 <button
                   type="button"
                   aria-expanded="false"
@@ -308,8 +322,8 @@ function Column({
       aria-labelledby={headingId}
       data-stage-id={stage.id}
       className={cn(
-        "flex shrink-0 flex-col gap-2 rounded-xl bg-surface p-2 motion-safe:transition-colors motion-safe:duration-150",
-        compact ? "w-full" : "w-72",
+        "flex min-w-0 flex-col gap-2 self-stretch rounded-xl bg-surface p-2 motion-safe:transition-colors motion-safe:duration-150",
+        compact ? "w-full" : "min-w-40 flex-1 basis-40",
         isOver && "bg-muted ring-2 ring-ring",
       )}
     >
@@ -321,7 +335,7 @@ function Column({
         </span>
       </h3>
       {items.length ? (
-        <ul className="grid gap-2" aria-labelledby={headingId}>
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-labelledby={headingId}>
           {items.map((o) => (
             <li key={o.id}>
               <DraggableCard opportunity={o} now={now} onOpen={onOpen} onMove={onMove} />

@@ -112,7 +112,7 @@ export function TodayView() {
       {doc.opportunities.length === 0 ? (
         <section aria-labelledby="welcome-h" className="grid gap-3 rounded-xl border bg-card p-6">
           <h2 id="welcome-h" className="text-lg font-semibold">
-            Welcome to C³
+            Welcome to <span aria-hidden="true">C³</span><span className="sr-only">C3</span>
           </h2>
           <p className="text-sm">
             Track every application, interview and follow-up in one place. Your data stays in this browser. Add your first

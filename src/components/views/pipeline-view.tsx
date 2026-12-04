@@ -76,13 +76,12 @@ export function PipelineView() {
           side="right"
           className="w-full overflow-y-auto p-4 sm:max-w-2xl data-[side=right]:sm:max-w-2xl"
           onCloseAutoFocus={(e) => {
-            // If the card moved columns while the sheet was open, its old button is gone.
-            if (trigger.current && !trigger.current.isConnected && lastOpened.current) {
-              e.preventDefault();
-              document
-                .querySelector<HTMLElement>(`[data-opportunity-id="${lastOpened.current}"] h3 button`)
-                ?.focus();
-            }
+            // Opened without a Radix Trigger: return focus to the card that opened it.
+            // If the card moved columns meanwhile, its old button is gone, so find the new one.
+            e.preventDefault();
+            if (trigger.current?.isConnected) trigger.current.focus();
+            else if (lastOpened.current)
+              document.querySelector<HTMLElement>(`[data-opportunity-id="${lastOpened.current}"] h3 button`)?.focus();
           }}
         >
           {open ? (

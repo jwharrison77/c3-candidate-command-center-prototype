@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { ArrowRightLeft, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +33,7 @@ const GROUP_LABELS = { prospecting: "Prospecting", active: "Active", placed: "Pl
 export function useStageMover(onCancel?: () => void) {
   const { move } = useActions();
   const [pending, setPending] = useState<Opportunity | null>(null);
+  const returnTo = useRef<HTMLElement | null>(null);
 
   const requestMove = useCallback(
     (opp: Opportunity, stageId: string) => {
@@ -40,7 +41,10 @@ export function useStageMover(onCancel?: () => void) {
       if (stageId === STAGE_IDS.closed) {
         // Defer so a menu that triggered this can return focus first; the
         // dialog then returns focus to that same trigger on close.
-        window.setTimeout(() => setPending(opp), 0);
+        window.setTimeout(() => {
+          returnTo.current = document.activeElement as HTMLElement | null;
+          setPending(opp);
+        }, 0);
         return;
       }
       move(opp.id, stageId);
@@ -51,6 +55,7 @@ export function useStageMover(onCancel?: () => void) {
   const dialog = (
     <CloseReasonDialog
       opportunity={pending}
+      returnTo={returnTo}
       onCancel={() => {
         setPending(null);
         onCancel?.();
@@ -67,10 +72,12 @@ export function useStageMover(onCancel?: () => void) {
 
 function CloseReasonDialog({
   opportunity,
+  returnTo,
   onConfirm,
   onCancel,
 }: {
   opportunity: Opportunity | null;
+  returnTo: React.RefObject<HTMLElement | null>;
   onConfirm: (reason: ClosedReason) => void;
   onCancel: () => void;
 }) {
@@ -99,7 +106,14 @@ function CloseReasonDialog({
         }
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent
+        className="sm:max-w-md"
+        onCloseAutoFocus={(e) => {
+          // No Radix Trigger here. If the card moved, the board refocuses it instead.
+          e.preventDefault();
+          if (returnTo.current?.isConnected) returnTo.current.focus();
+        }}
+      >
         <form onSubmit={submit} noValidate className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Close {opportunity?.company}?</DialogTitle>
@@ -142,18 +156,27 @@ export function MoveToMenu({
   size?: "sm" | "default";
 }) {
   const doc = useDoc();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   if (!doc) return null;
   const stages = doc.workspace.stageConfig.stages;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size={size} className="min-h-7">
+        <Button ref={triggerRef} variant="outline" size={size} className="min-h-7">
           <ArrowRightLeft aria-hidden="true" />
           <span>Move to</span>
           <span className="sr-only"> another stage: {opportunity.company}</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuContent
+        align="end"
+        className="w-60"
+        onCloseAutoFocus={(e) => {
+          // After a move the card re-mounts in its new column and the board
+          // focuses the new trigger; don't send focus to the detached old one.
+          if (!triggerRef.current?.isConnected) e.preventDefault();
+        }}
+      >
         {STAGE_GROUPS.map((g, gi) => {
           const groupStages = stages.filter((s) => s.group === g && !s.hidden);
           if (!groupStages.length) return null;
@@ -167,6 +190,7 @@ export function MoveToMenu({
                   <DropdownMenuItem
                     key={s.id}
                     disabled={current}
+                    textValue={s.name}
                     onSelect={() => onMove(opportunity, s.id)}
                     className="min-h-8"
                   >

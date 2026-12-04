@@ -64,7 +64,7 @@ export const OpportunityCard = forwardRef<HTMLElement, Props>(function Opportuni
       aria-labelledby={titleId}
       data-opportunity-id={opp.id}
       className={cn(
-        "group/card grid gap-2 rounded-lg border bg-card p-3 text-card-foreground shadow-xs motion-safe:animate-card-in",
+        "group/card grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-lg border bg-card p-3 text-card-foreground shadow-xs motion-safe:animate-card-in",
         "motion-safe:transition-shadow motion-safe:duration-150",
         isDragging && !isOverlay && "opacity-40",
         isOverlay && "shadow-lg ring-2 ring-ring",

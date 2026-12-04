@@ -78,7 +78,12 @@ export function ImportPanel() {
           }
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            fileRef.current?.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Replace your data with this backup?</AlertDialogTitle>
             <AlertDialogDescription>

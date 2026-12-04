@@ -51,6 +51,8 @@ function CommandBody({ initial }: { initial: View }) {
   const doc = useDoc();
   const router = useRouter();
   const [view, setView] = useState<View>(initial);
+  // Opened from a shortcut, not a Radix Trigger, so restore focus ourselves on close.
+  const [returnTo] = useState(() => document.activeElement as HTMLElement | null);
 
   if (!doc) return null;
   const opps = [...doc.opportunities].sort((a, b) => a.company.localeCompare(b.company));
@@ -75,6 +77,11 @@ function CommandBody({ initial }: { initial: View }) {
 
   return (
       <DialogContent
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          if (returnTo?.isConnected && returnTo !== document.body) returnTo.focus();
+          else document.getElementById("main")?.focus();
+        }}
         className="top-[10vh] max-h-[85vh] translate-y-0 gap-0 overflow-y-auto p-0 sm:max-w-xl"
         showCloseButton={view.kind !== "root" && view.kind !== "pick"}
       >
@@ -90,8 +97,9 @@ function CommandBody({ initial }: { initial: View }) {
         </DialogDescription>
 
         {view.kind === "root" || view.kind === "pick" ? (
-          <Command loop className="rounded-none!">
+          <Command key={view.kind} loop className="rounded-none!">
             <CommandInput
+              autoFocus
               aria-label={view.kind === "pick" ? "Search opportunities" : "Search actions and opportunities"}
               placeholder={view.kind === "pick" ? "Search opportunities…" : "Type an action or a company…"}
             />
