@@ -1,0 +1,128 @@
+/**
+ * The only module in the app that touches Web Storage. Components and the
+ * repository go through these adapters, so Phase 1 can replace the document
+ * store with Supabase without touching UI code.
+ */
+
+export const STORAGE_KEYS = {
+  document: "c3.document.v1",
+  prefs: "c3.prefs.v1",
+  /** sessionStorage: survives reloads in this tab only, so demo mode sticks while you click around. */
+  demoSession: "c3.demo",
+} as const;
+
+/** Raw text persistence for the versioned document. */
+export interface DocumentStore {
+  readonly kind: "local" | "memory";
+  /** Returns the raw stored string, or null if nothing is stored yet. */
+  readRaw(): string | null;
+  writeRaw(value: string): void;
+}
+
+function safeLocalStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null; // Storage disabled (e.g. strict privacy mode)
+  }
+}
+
+function safeSessionStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function createLocalDocumentStore(key: string = STORAGE_KEYS.document): DocumentStore {
+  return {
+    kind: "local",
+    readRaw: () => safeLocalStorage()?.getItem(key) ?? null,
+    writeRaw: (value) => {
+      const ls = safeLocalStorage();
+      if (!ls) throw new Error("Browser storage is unavailable, so changes can't be saved.");
+      ls.setItem(key, value);
+    },
+  };
+}
+
+/** In-memory store used by demo mode. Never writes to Web Storage. */
+export function createMemoryDocumentStore(initial: string | null = null): DocumentStore {
+  let value = initial;
+  return {
+    kind: "memory",
+    readRaw: () => value,
+    writeRaw: (next) => {
+      value = next;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Preferences (kept outside the document so export/import round-trips exactly)
+// ---------------------------------------------------------------------------
+
+export type ThemePreference = "system" | "light" | "dark";
+
+export interface Prefs {
+  theme: ThemePreference;
+  /** ISO timestamp of the last JSON export, for the backup reminder. */
+  lastExportAt?: string;
+}
+
+const DEFAULT_PREFS: Prefs = { theme: "system" };
+
+export function readPrefs(): Prefs {
+  const raw = safeLocalStorage()?.getItem(STORAGE_KEYS.prefs);
+  if (!raw) return { ...DEFAULT_PREFS };
+  try {
+    const parsed = JSON.parse(raw) as Partial<Prefs>;
+    return {
+      theme:
+        parsed.theme === "light" || parsed.theme === "dark" || parsed.theme === "system"
+          ? parsed.theme
+          : "system",
+      lastExportAt: typeof parsed.lastExportAt === "string" ? parsed.lastExportAt : undefined,
+    };
+  } catch {
+    return { ...DEFAULT_PREFS };
+  }
+}
+
+export function writePrefs(prefs: Prefs): void {
+  safeLocalStorage()?.setItem(STORAGE_KEYS.prefs, JSON.stringify(prefs));
+}
+
+// ---------------------------------------------------------------------------
+// Demo session flag
+// ---------------------------------------------------------------------------
+
+export function readDemoSession(): boolean {
+  return safeSessionStorage()?.getItem(STORAGE_KEYS.demoSession) === "1";
+}
+
+export function writeDemoSession(on: boolean): void {
+  const ss = safeSessionStorage();
+  if (!ss) return;
+  if (on) ss.setItem(STORAGE_KEYS.demoSession, "1");
+  else ss.removeItem(STORAGE_KEYS.demoSession);
+}
+
+/** Subscribe to changes made to the document in another tab. */
+export function onExternalDocumentChange(callback: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const handler = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEYS.document) callback();
+  };
+  window.addEventListener("storage", handler);
+  return () => window.removeEventListener("storage", handler);
+}
+
+/**
+ * Inline script run before hydration so the saved theme applies without a
+ * flash. Lives here so the "only storage.ts touches storage" rule holds.
+ */
+export const themeBootScript = `(function(){try{var p=JSON.parse(localStorage.getItem(${JSON.stringify(
+  STORAGE_KEYS.prefs,
+)})||"{}");var t=p.theme;var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light";}catch(e){}})();`;

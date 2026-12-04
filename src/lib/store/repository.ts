@@ -1,0 +1,371 @@
+import {
+  DEFAULT_ROUND_NAMES,
+  DEFAULT_STAGES,
+  SCHEMA_VERSION,
+  STAGE_IDS,
+  parseDocumentJson,
+  type BallInCourt,
+  type C3Document,
+  type C3Event,
+  type ClosedReason,
+  type CompPackage,
+  type Contact,
+  type Interview,
+  type InterviewRound,
+  type Opportunity,
+  type ResumeVersion,
+  type Stage,
+  type WorkspaceSettings,
+} from "@/lib/schema";
+import type { DocumentStore } from "./storage";
+
+/**
+ * The repository is the single read/write path for C³ data. It keeps the
+ * validated document in memory, applies mutations immutably, and persists
+ * through a DocumentStore (localStorage now, Supabase in Phase 1).
+ */
+
+export type LoadState =
+  | { status: "ready"; doc: C3Document }
+  | { status: "corrupt"; raw: string; error: string };
+
+export function newId(): string {
+  return crypto.randomUUID();
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+export function createRounds(names: string[]): InterviewRound[] {
+  return names.map((name) => ({ id: newId(), name, status: "upcoming" as const }));
+}
+
+export function createEmptyDocument(now: string = nowIso()): C3Document {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    workspace: {
+      id: newId(),
+      createdAt: now,
+      updatedAt: now,
+      type: "candidate",
+      name: "My job search",
+      stageConfig: { stages: DEFAULT_STAGES.map((s) => ({ ...s })) },
+      settings: { hideComp: false, staleAfterDays: 5, defaultRounds: [...DEFAULT_ROUND_NAMES] },
+    },
+    opportunities: [],
+    events: [],
+    interviews: [],
+    contacts: [],
+    resumeVersions: [],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Input shapes
+// ---------------------------------------------------------------------------
+
+type Timestamps = "id" | "createdAt" | "updatedAt";
+
+export type NewOpportunityInput = Pick<Opportunity, "company" | "roleTitle"> &
+  Partial<Omit<Opportunity, Timestamps | "company" | "roleTitle">>;
+
+export type OpportunityPatch = Partial<Omit<Opportunity, Timestamps>>;
+
+export type NewEventInput = Omit<C3Event, Timestamps> & {
+  /** If set, the opportunity's ball in court is updated alongside the event. */
+  setBallInCourt?: BallInCourt;
+};
+
+export type NewInterviewInput = Omit<Interview, Timestamps>;
+export type NewContactInput = Omit<Contact, Timestamps>;
+export type NewResumeInput = Omit<ResumeVersion, Timestamps>;
+
+export interface MoveResult {
+  opportunity: Opportunity;
+  from: Stage | undefined;
+  to: Stage;
+}
+
+type Listener = () => void;
+
+export class Repository {
+  private state: LoadState;
+  private listeners = new Set<Listener>();
+
+  constructor(private readonly store: DocumentStore) {
+    this.state = Repository.load(store);
+  }
+
+  /** Read and validate stored data. Never writes: corrupt data stays untouched. */
+  static load(store: DocumentStore): LoadState {
+    const raw = store.readRaw();
+    if (raw === null) return { status: "ready", doc: createEmptyDocument() };
+    const parsed = parseDocumentJson(raw);
+    if (parsed.ok) return { status: "ready", doc: parsed.doc };
+    return { status: "corrupt", raw, error: parsed.error };
+  }
+
+  get storeKind() {
+    return this.store.kind;
+  }
+
+  // -- subscription (shaped for useSyncExternalStore) ------------------------
+
+  subscribe = (listener: Listener): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getState = (): LoadState => this.state;
+
+  /** Re-read from the store, e.g. after another tab saved. */
+  reload(): void {
+    this.state = Repository.load(this.store);
+    this.emit();
+  }
+
+  private emit() {
+    for (const l of this.listeners) l();
+  }
+
+  private get doc(): C3Document {
+    if (this.state.status !== "ready") {
+      throw new Error("Stored data couldn't be read, so changes are paused until it's recovered.");
+    }
+    return this.state.doc;
+  }
+
+  private commit(next: C3Document) {
+    this.store.writeRaw(JSON.stringify(next));
+    this.state = { status: "ready", doc: next };
+    this.emit();
+  }
+
+  private patchOpportunity(id: string, fn: (o: Opportunity) => Opportunity): Opportunity {
+    const doc = this.doc;
+    const current = doc.opportunities.find((o) => o.id === id);
+    if (!current) throw new Error("That opportunity no longer exists.");
+    const updated = { ...fn(current), updatedAt: nowIso() };
+    this.commit({
+      ...doc,
+      opportunities: doc.opportunities.map((o) => (o.id === id ? updated : o)),
+    });
+    return updated;
+  }
+
+  // -- whole document ---------------------------------------------------------
+
+  exportJson(): string {
+    return JSON.stringify(this.doc, null, 2);
+  }
+
+  /** Replace everything (import or "start fresh"). Caller has validated `doc`. */
+  replaceDocument(doc: C3Document): void {
+    this.commit(doc);
+  }
+
+  // -- workspace --------------------------------------------------------------
+
+  updateSettings(patch: Partial<WorkspaceSettings>): void {
+    const doc = this.doc;
+    this.commit({
+      ...doc,
+      workspace: {
+        ...doc.workspace,
+        updatedAt: nowIso(),
+        settings: { ...doc.workspace.settings, ...patch },
+      },
+    });
+  }
+
+  updateStages(stages: Stage[]): void {
+    const doc = this.doc;
+    const ids = new Set(stages.map((s) => s.id));
+    if (doc.opportunities.some((o) => !ids.has(o.stageId))) {
+      throw new Error("A stage that still has opportunities can't be removed.");
+    }
+    this.commit({
+      ...doc,
+      workspace: { ...doc.workspace, updatedAt: nowIso(), stageConfig: { stages } },
+    });
+  }
+
+  // -- opportunities ----------------------------------------------------------
+
+  createOpportunity(input: NewOpportunityInput): Opportunity {
+    const doc = this.doc;
+    const now = nowIso();
+    const opp: Opportunity = {
+      stageId: STAGE_IDS.applied,
+      source: "Other",
+      ballInCourt: "them",
+      onHold: false,
+      contactIds: [],
+      interviewRounds: createRounds(doc.workspace.settings.defaultRounds),
+      ...input,
+      id: newId(),
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.commit({ ...doc, opportunities: [...doc.opportunities, opp] });
+    return opp;
+  }
+
+  updateOpportunity(id: string, patch: OpportunityPatch): Opportunity {
+    return this.patchOpportunity(id, (o) => ({ ...o, ...patch }));
+  }
+
+  moveOpportunity(id: string, stageId: string, closedReason?: ClosedReason): MoveResult {
+    const stages = this.doc.workspace.stageConfig.stages;
+    const to = stages.find((s) => s.id === stageId);
+    if (!to) throw new Error("That stage doesn't exist.");
+    const before = this.doc.opportunities.find((o) => o.id === id);
+    const from = stages.find((s) => s.id === before?.stageId);
+    if (stageId === STAGE_IDS.closed && !closedReason) {
+      throw new Error("Choose a reason before closing this opportunity.");
+    }
+    const opportunity = this.patchOpportunity(id, (o) => ({
+      ...o,
+      stageId,
+      closedReason: stageId === STAGE_IDS.closed ? closedReason : undefined,
+    }));
+    return { opportunity, from, to };
+  }
+
+  setOnHold(id: string, onHold: boolean, resumeDate?: string): Opportunity {
+    return this.patchOpportunity(id, (o) => ({
+      ...o,
+      onHold,
+      onHoldResumeDate: onHold ? resumeDate : undefined,
+    }));
+  }
+
+  setComp(id: string, comp: CompPackage | undefined): Opportunity {
+    return this.patchOpportunity(id, (o) => ({ ...o, comp }));
+  }
+
+  setRounds(id: string, rounds: InterviewRound[]): Opportunity {
+    return this.patchOpportunity(id, (o) => ({ ...o, interviewRounds: rounds }));
+  }
+
+  deleteOpportunity(id: string): void {
+    const doc = this.doc;
+    this.commit({
+      ...doc,
+      opportunities: doc.opportunities.filter((o) => o.id !== id),
+      events: doc.events.filter((e) => e.opportunityId !== id),
+      interviews: doc.interviews.filter((i) => i.opportunityId !== id),
+    });
+  }
+
+  // -- events -----------------------------------------------------------------
+
+  addEvent(input: NewEventInput): C3Event {
+    const doc = this.doc;
+    const { setBallInCourt, ...fields } = input;
+    const now = nowIso();
+    const event: C3Event = { ...fields, id: newId(), createdAt: now, updatedAt: now };
+    const opportunities = doc.opportunities.map((o) =>
+      o.id === input.opportunityId
+        ? { ...o, ballInCourt: setBallInCourt ?? o.ballInCourt, updatedAt: now }
+        : o,
+    );
+    this.commit({ ...doc, opportunities, events: [...doc.events, event] });
+    return event;
+  }
+
+  deleteEvent(id: string): void {
+    const doc = this.doc;
+    this.commit({ ...doc, events: doc.events.filter((e) => e.id !== id) });
+  }
+
+  // -- interviews -------------------------------------------------------------
+
+  scheduleInterview(input: NewInterviewInput): Interview {
+    const doc = this.doc;
+    const now = nowIso();
+    const interview: Interview = { ...input, id: newId(), createdAt: now, updatedAt: now };
+    this.commit({ ...doc, interviews: [...doc.interviews, interview] });
+    return interview;
+  }
+
+  updateInterview(id: string, patch: Partial<NewInterviewInput>): void {
+    const doc = this.doc;
+    this.commit({
+      ...doc,
+      interviews: doc.interviews.map((i) =>
+        i.id === id ? { ...i, ...patch, updatedAt: nowIso() } : i,
+      ),
+    });
+  }
+
+  deleteInterview(id: string): void {
+    const doc = this.doc;
+    this.commit({ ...doc, interviews: doc.interviews.filter((i) => i.id !== id) });
+  }
+
+  // -- contacts ---------------------------------------------------------------
+
+  /** Create a contact and, optionally, link it to an opportunity in one save. */
+  createContact(input: NewContactInput, linkToOpportunityId?: string): Contact {
+    const doc = this.doc;
+    const now = nowIso();
+    const contact: Contact = { ...input, id: newId(), createdAt: now, updatedAt: now };
+    const opportunities = linkToOpportunityId
+      ? doc.opportunities.map((o) =>
+          o.id === linkToOpportunityId
+            ? { ...o, contactIds: [...o.contactIds, contact.id], updatedAt: now }
+            : o,
+        )
+      : doc.opportunities;
+    this.commit({ ...doc, contacts: [...doc.contacts, contact], opportunities });
+    return contact;
+  }
+
+  linkContact(opportunityId: string, contactId: string): void {
+    this.patchOpportunity(opportunityId, (o) =>
+      o.contactIds.includes(contactId) ? o : { ...o, contactIds: [...o.contactIds, contactId] },
+    );
+  }
+
+  unlinkContact(opportunityId: string, contactId: string): void {
+    this.patchOpportunity(opportunityId, (o) => ({
+      ...o,
+      contactIds: o.contactIds.filter((c) => c !== contactId),
+    }));
+  }
+
+  // -- resume versions --------------------------------------------------------
+
+  createResume(input: NewResumeInput): ResumeVersion {
+    const doc = this.doc;
+    const now = nowIso();
+    const resume: ResumeVersion = { ...input, id: newId(), createdAt: now, updatedAt: now };
+    this.commit({ ...doc, resumeVersions: [...doc.resumeVersions, resume] });
+    return resume;
+  }
+
+  updateResume(id: string, patch: Partial<NewResumeInput>): void {
+    const doc = this.doc;
+    this.commit({
+      ...doc,
+      resumeVersions: doc.resumeVersions.map((r) =>
+        r.id === id ? { ...r, ...patch, updatedAt: nowIso() } : r,
+      ),
+    });
+  }
+
+  /** Deleting a resume unlinks it from any opportunity that used it. */
+  deleteResume(id: string): void {
+    const doc = this.doc;
+    const now = nowIso();
+    this.commit({
+      ...doc,
+      resumeVersions: doc.resumeVersions.filter((r) => r.id !== id),
+      opportunities: doc.opportunities.map((o) =>
+        o.resumeVersionId === id ? { ...o, resumeVersionId: undefined, updatedAt: now } : o,
+      ),
+    });
+  }
+}
