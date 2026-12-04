@@ -153,7 +153,7 @@ export function MoveToMenu({
 }: {
   opportunity: Opportunity;
   onMove: (opp: Opportunity, stageId: string) => void;
-  size?: "sm" | "default";
+  size?: "sm" | "default" | "lg";
 }) {
   const doc = useDoc();
   const triggerRef = useRef<HTMLButtonElement>(null);

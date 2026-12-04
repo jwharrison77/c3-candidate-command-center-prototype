@@ -181,7 +181,7 @@ export function OpportunityDetail({
             {opp.onHold ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
             {opp.onHold ? "Resume (on hold)" : "Put on hold"}
           </Button>
-          <MoveToMenu opportunity={opp} onMove={requestMove} size="default" />
+          <MoveToMenu opportunity={opp} onMove={requestMove} size="lg" />
           {showFullPageLink ? (
             <Button asChild size="lg" variant="ghost">
               <Link href={`/opportunity/?id=${opp.id}`}>
