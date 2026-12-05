@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CommandBar } from "@/components/c3/command-bar";
+import { PageTracker } from "@/components/c3/page-tracker";
 import { RecoveryScreen } from "@/components/c3/recovery-screen";
 import { Wordmark } from "@/components/c3/wordmark";
 import { cn } from "@/lib/utils";
@@ -231,6 +232,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh">
+      <Suspense fallback={null}>
+        <PageTracker />
+      </Suspense>
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
