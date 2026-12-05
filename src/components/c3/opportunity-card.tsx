@@ -94,7 +94,7 @@ export const OpportunityCard = forwardRef<HTMLElement, Props>(function Opportuni
         <button
           type="button"
           onClick={(e) => onOpen(opp.id, e.currentTarget)}
-          className="block w-full min-w-0 rounded-sm text-left break-words hover:underline"
+          className="block min-h-11 w-full min-w-0 rounded-sm text-left break-words hover:underline"
         >
           <span className="block font-semibold">{opp.company}</span>
           <span className="mt-0.5 block text-sm text-muted-foreground">{opp.roleTitle}</span>

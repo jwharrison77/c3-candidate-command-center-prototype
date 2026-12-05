@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarDays,
+  Eye,
+  EyeOff,
   FileText,
   FlaskConical,
   KanbanSquare,
@@ -19,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CommandBar } from "@/components/c3/command-bar";
+import { PageTracker } from "@/components/c3/page-tracker";
 import { RecoveryScreen } from "@/components/c3/recovery-screen";
 import { Wordmark } from "@/components/c3/wordmark";
 import { cn } from "@/lib/utils";
@@ -48,11 +51,12 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
   const { railCollapsed } = useC3();
   const iconOnly = variant === "side" && railCollapsed;
   return (
-    <ul className={variant === "side" ? "grid gap-1" : "grid grid-cols-5"}>
+    // Phone tabs size to their labels and share the spare width, so "Interviews" fits at 320px.
+    <ul className={variant === "side" ? "grid gap-1" : "flex"}>
       {NAV.filter((n) => variant === "side" || n.inTabBar).map(({ href, label, icon: Icon }) => {
         const current = href === "/" ? pathname === "/" : pathname.startsWith(href);
         return (
-          <li key={href}>
+          <li key={href} className={variant === "bottom" ? "flex-auto" : undefined}>
             <Link
               href={href}
               aria-current={current ? "page" : undefined}
@@ -126,25 +130,44 @@ function RailToggle() {
   );
 }
 
+/**
+ * Hide Comp. On phones it's an icon switch, so the header fits on one row;
+ * from md up it's a switch with a visible label. Only one is ever displayed.
+ */
 function HideCompToggle() {
   const { repo, state, announce } = useC3();
   const hide = state?.status === "ready" ? state.doc.workspace.settings.hideComp : false;
+  const disabled = state?.status !== "ready";
+  const set = (on: boolean) => {
+    repo?.updateSettings({ hideComp: on });
+    announce(on ? "Compensation hidden" : "Compensation shown");
+  };
+  const Icon = hide ? EyeOff : Eye;
   return (
-    <div className="flex items-center gap-2">
-      <Switch
-        id="hide-comp"
-        checked={hide}
-        disabled={state?.status !== "ready"}
-        onCheckedChange={(on) => {
-          repo?.updateSettings({ hideComp: on });
-          announce(on ? "Compensation hidden" : "Compensation shown");
-        }}
+    <>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={hide}
+        aria-label="Hide Comp"
         aria-keyshortcuts="Shift+H"
-      />
-      <label htmlFor="hide-comp" className="text-sm font-medium whitespace-nowrap">
-        Hide Comp
-      </label>
-    </div>
+        title={hide ? "Comp Hidden: Tap to Show" : "Comp Shown: Tap to Hide"}
+        disabled={disabled}
+        onClick={() => set(!hide)}
+        className={cn(
+          "inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent disabled:opacity-60 md:hidden",
+          hide && "bg-accent text-foreground",
+        )}
+      >
+        <Icon aria-hidden="true" className="size-5" />
+      </button>
+      <div className="hidden items-center gap-2 md:flex">
+        <Switch id="hide-comp" checked={hide} disabled={disabled} onCheckedChange={set} aria-keyshortcuts="Shift+H" />
+        <label htmlFor="hide-comp" className="flex min-h-11 cursor-pointer items-center text-sm font-medium whitespace-nowrap">
+          Hide Comp
+        </label>
+      </div>
+    </>
   );
 }
 
@@ -189,7 +212,7 @@ function StatusRegion() {
       aria-live="polite"
       aria-atomic="true"
       className={cn(
-        "pointer-events-none fixed inset-x-0 bottom-20 z-50 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-lg bg-rail px-4 py-2 text-sm text-rail-fg shadow-lg md:bottom-6",
+        "pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-lg bg-rail px-4 py-2 text-sm text-rail-fg shadow-lg md:bottom-6",
         !visible && "sr-only",
       )}
     >
@@ -231,6 +254,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh">
+      <Suspense fallback={null}>
+        <PageTracker />
+      </Suspense>
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -264,8 +290,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b bg-card/95 shadow-xs backdrop-blur supports-[backdrop-filter]:bg-card/85">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 md:px-6">
-            <Wordmark compact className="md:hidden" />
+          <div className="flex items-center gap-2 px-4 py-2 md:flex-wrap md:gap-x-3 md:gap-y-2 md:px-6 md:py-2.5">
+            <Wordmark compact className="size-11 shrink-0 justify-center md:hidden" />
             <Button
               variant="outline"
               size="lg"
@@ -274,14 +300,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="min-w-0 flex-1 justify-start rounded-full bg-background text-muted-foreground sm:max-w-md"
             >
               <Search aria-hidden="true" />
-              <span className="truncate">Quick Add or Search</span>
+              {/* Phones show "Search"; the full name stays for screen readers. */}
+              <span className="truncate">
+                <span className="sr-only sm:not-sr-only">Quick Add or </span>Search
+              </span>
               <kbd aria-hidden="true" className="ml-auto hidden rounded border px-1.5 font-mono text-sm sm:inline">
                 N
               </kbd>
             </Button>
-            <div className="ml-auto flex items-center gap-3">
+            <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-3">
               {isDemo ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-notice-bg px-2 py-0.5 text-sm font-medium text-notice-fg">
+                <span className="hidden items-center gap-1 rounded-full md:inline-flex bg-notice-bg px-2 py-0.5 text-sm font-medium text-notice-fg">
                   <FlaskConical aria-hidden="true" className="size-3.5" />
                   Demo Mode
                 </span>
@@ -290,10 +319,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               <SettingsLink />
             </div>
           </div>
-          <DemoBanner />
         </header>
+        {/* Outside the sticky header, so on phones it scrolls away instead of pinning screen space. */}
+        <DemoBanner />
 
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 pt-6 pb-24 outline-none md:px-6 md:pt-8 md:pb-12 xl:px-8">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:px-6 md:pt-8 md:pb-12 xl:px-8">
           {state === null ? (
             <p className="text-sm text-muted-foreground" role="status">
               Loading your job search…
@@ -306,7 +336,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t bg-card md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
         <NavLinks variant="bottom" />
       </nav>
 

@@ -170,7 +170,7 @@ export function ImportPanel() {
             const file = e.target.files?.[0];
             if (file) review(await file.text(), file.name, "file");
           }}
-          className="w-full min-w-0 max-w-full text-sm file:mr-3 file:min-h-9 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:text-sm file:font-medium file:text-foreground"
+          className="w-full min-w-0 max-w-full text-sm file:mr-3 file:min-h-11 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:text-sm file:font-medium file:text-foreground"
         />
       </div>
 

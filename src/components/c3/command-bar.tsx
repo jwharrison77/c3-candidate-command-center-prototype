@@ -18,7 +18,7 @@ type View =
   | { kind: "log-event"; opportunityId: string }
   | { kind: "schedule-interview"; opportunityId: string };
 
-const ITEM = "min-h-9 data-selected:ring-2 data-selected:ring-ring data-selected:ring-inset";
+const ITEM = "min-h-11 data-selected:ring-2 data-selected:ring-ring data-selected:ring-inset";
 
 function viewFor(mode: CommandMode, opportunityId?: string): View {
   if (mode === "new-opportunity") return { kind: "new-opportunity" };

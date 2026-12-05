@@ -238,6 +238,9 @@
   .c3-select {
     display: flex;
     align-items: center;
+    /* Keep the chosen option on one line; long names are clipped, not wrapped. */
+    white-space: nowrap;
+    overflow: hidden;
   }
   /* The tile in field.tsx is the arrow, so hide the built-in one. */
   .c3-select::picker-icon {

@@ -44,14 +44,14 @@ export function PipelineView() {
       </div>
 
       <Tabs defaultValue="active" className="min-w-0">
-        <TabsList aria-label="Pipeline groups" className="h-auto flex-wrap">
-          <TabsTrigger value="active" className="min-h-8">
+        <TabsList aria-label="Pipeline groups" className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:w-fit">
+          <TabsTrigger value="active" className="min-h-11 px-2 sm:px-4">
             Active ({count("active") + count("prospecting")})
           </TabsTrigger>
-          <TabsTrigger value="placed" className="min-h-8">
+          <TabsTrigger value="placed" className="min-h-11 px-2 sm:px-4">
             Placed ({count("placed")})
           </TabsTrigger>
-          <TabsTrigger value="closed" className="min-h-8">
+          <TabsTrigger value="closed" className="min-h-11 px-2 sm:px-4">
             Closed ({count("closed")})
           </TabsTrigger>
         </TabsList>
