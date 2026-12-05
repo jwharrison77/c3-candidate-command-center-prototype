@@ -13,6 +13,7 @@ import {
   Search,
   Settings,
   Sun,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,12 +25,17 @@ import { cn } from "@/lib/utils";
 import { isTypingTarget } from "@/lib/hooks";
 import { useC3 } from "@/lib/store/context";
 
-const NAV: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/", label: "Today", icon: Sun },
-  { href: "/pipeline/", label: "Pipeline", icon: KanbanSquare },
-  { href: "/interviews/", label: "Interviews", icon: CalendarDays },
-  { href: "/resumes/", label: "Resumes", icon: FileText },
-  { href: "/settings/", label: "Settings", icon: Settings },
+/**
+ * The phone tab bar holds five items at most (six don't fit at 320 to 390px),
+ * so Settings moves to a gear in the phone header instead.
+ */
+const NAV: { href: string; label: string; icon: LucideIcon; inTabBar: boolean }[] = [
+  { href: "/", label: "Today", icon: Sun, inTabBar: true },
+  { href: "/pipeline/", label: "Pipeline", icon: KanbanSquare, inTabBar: true },
+  { href: "/interviews/", label: "Interviews", icon: CalendarDays, inTabBar: true },
+  { href: "/pay/", label: "Pay", icon: Wallet, inTabBar: true },
+  { href: "/resumes/", label: "Resumes", icon: FileText, inTabBar: true },
+  { href: "/settings/", label: "Settings", icon: Settings, inTabBar: false },
 ];
 
 function normalize(path: string | null): string {
@@ -43,7 +49,7 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
   const iconOnly = variant === "side" && railCollapsed;
   return (
     <ul className={variant === "side" ? "grid gap-1" : "grid grid-cols-5"}>
-      {NAV.map(({ href, label, icon: Icon }) => {
+      {NAV.filter((n) => variant === "side" || n.inTabBar).map(({ href, label, icon: Icon }) => {
         const current = href === "/" ? pathname === "/" : pathname.startsWith(href);
         return (
           <li key={href}>
@@ -83,6 +89,19 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
         );
       })}
     </ul>
+  );
+}
+
+/** Phone only: Settings isn't in the tab bar, so it lives in the header. */
+function SettingsLink() {
+  const pathname = normalize(usePathname());
+  const current = pathname.startsWith("/settings/");
+  return (
+    <Button asChild variant="ghost" size="icon" className="md:hidden">
+      <Link href="/settings/" aria-current={current ? "page" : undefined} aria-label="Settings" title="Settings">
+        <Settings aria-hidden="true" className={cn(current && "text-primary")} />
+      </Link>
+    </Button>
   );
 }
 
@@ -268,6 +287,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
               ) : null}
               <HideCompToggle />
+              <SettingsLink />
             </div>
           </div>
           <DemoBanner />

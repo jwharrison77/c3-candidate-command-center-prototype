@@ -11,6 +11,7 @@ import {
   Plus,
   Trash2,
   UserPlus,
+  Wallet,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -755,6 +756,8 @@ function CompSection({ opp }: { opp: Opportunity }) {
     setErrors(next);
     if (Object.keys(next).length) return;
     const comp: CompPackage = {
+      // Keep pay details set on the Pay page (employment type, time off, benefits and so on).
+      ...opp.comp,
       rateType,
       baseMin: min,
       baseMax: max,
@@ -772,7 +775,17 @@ function CompSection({ opp }: { opp: Opportunity }) {
 
   return (
     <Section title="Compensation" id={`comp-${opp.id}`}>
-      {summary ? <p className="text-sm font-medium">{summary}</p> : null}
+      {summary ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm font-medium">{summary}</p>
+          <Button asChild variant="outline" size="lg">
+            <Link href={`/pay/#pay-${opp.id}`}>
+              <Wallet aria-hidden="true" />
+              Compare Pay
+            </Link>
+          </Button>
+        </div>
+      ) : null}
       <form onSubmit={submit} noValidate className="grid gap-5" aria-labelledby={`comp-${opp.id}`}>
         <div className="grid gap-x-6 gap-y-5 sm:grid-cols-3">
           <Field label="Rate Type">

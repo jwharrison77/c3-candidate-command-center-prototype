@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { buildSeed } from "../../src/lib/seed";
 
 const detailId = buildSeed().opportunities.find((o) => o.company === "Halcyon Grove Media")!.id;
-const PATHS = ["/", "/pipeline/", "/interviews/", "/resumes/", "/settings/", `/opportunity/?id=${detailId}&`];
+const PATHS = ["/", "/pipeline/", "/interviews/", "/pay/", "/resumes/", "/settings/", `/opportunity/?id=${detailId}&`];
 
 // 320 CSS px wide, and 1280 px at 200% zoom (= 640 CSS px).
 for (const [label, width, scale] of [["320px", 320, 1], ["200% zoom", 640, 2]] as const) {

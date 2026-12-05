@@ -50,7 +50,17 @@ export function buildSeed(now: Date = new Date()): C3Document {
     name: "Demo job search",
     stageConfig: { stages: DEFAULT_STAGES.map((s) => ({ ...s })) },
     // Hide comp is on by default in demo mode.
-    settings: { hideComp: true, staleAfterDays: 5, defaultRounds: [...DEFAULT_ROUND_NAMES] },
+    settings: {
+      hideComp: true,
+      staleAfterDays: 5,
+      defaultRounds: [...DEFAULT_ROUND_NAMES],
+      pay: {
+        current: { rateType: "salary", amount: 168000, label: "Current role", employmentType: "w2", paidHolidays: 10, paidTimeOffDays: 15, benefitsValue: 9500, retirementMatchPercent: 4 },
+        daysOffPerYear: 22,
+        healthCoverageCost: 7800,
+        homeLocation: "Denver, CO",
+      },
+    },
   };
 
   const resume = (name: string, focus: string, createdDaysAgo: number): ResumeVersion => ({
@@ -172,7 +182,7 @@ export function buildSeed(now: Date = new Date()): C3Document {
   ev(tidewater, "email", 2, "Jonah asked for a portfolio link ahead of the screen.", "Email");
   interview(tidewater, at(6, 13, 30), 0, "Phone", ["Jonah Pell"], "Have two robotics-adjacent stories ready.");
 
-  const marigold = opp({ company: "Marigold Fintech", roleTitle: "Senior PM, Payments", stageId: STAGE_IDS.screening, source: "Referral", ballInCourt: "them", resumeVersionId: rPlatform.id, workMode: "Hybrid", location: "Chicago, IL", updatedDaysAgo: 6, comp: comp({ rateType: "salary", baseMin: 174000, baseMax: 174000, bonus: "10% target", source: "Recruiter" }) });
+  const marigold = opp({ company: "Marigold Fintech", roleTitle: "Senior PM, Payments", stageId: STAGE_IDS.screening, source: "Referral", ballInCourt: "them", resumeVersionId: rPlatform.id, workMode: "Hybrid", location: "Chicago, IL", updatedDaysAgo: 6, comp: comp({ rateType: "salary", baseMin: 174000, baseMax: 174000, bonus: "10% target", source: "Recruiter", employmentType: "w2", bonusTargetPercent: 10, retirementMatchPercent: 4, benefitsValue: 9000 }) });
   ev(marigold, "screen", 6, "Recruiter screen went well; waiting on next steps.", "Phone");
   ev(marigold, "comp_mentioned", 6, "Recruiter shared base for the level.", "Phone");
 
@@ -204,16 +214,16 @@ export function buildSeed(now: Date = new Date()): C3Document {
   ev(stonebridge, "feedback", 2, "Take-home received well.", "Email");
   interview(stonebridge, at(4, 11, 30), 1, "Recorded", ["Async video review"], "Record a 10 minute walkthrough of the take-home.");
 
-  const vantafield = opp({ company: "Vantafield Security", roleTitle: "Principal Product Manager", stageId: STAGE_IDS.offer, source: "Email", ballInCourt: "me", nextAction: "Review the offer and draft a counter", nextActionDue: dateOnly(2), contactIds: [sofia.id], resumeVersionId: rLeader.id, interviewRounds: rounds(3), workMode: "Hybrid", location: "Seattle, WA", comp: comp({ rateType: "salary", baseMin: 188000, baseMax: 188000, bonus: "12% target", equity: "0.08% over 4 years", benefitsNotes: "Full medical, $2k learning budget", pto: "Twenty days per year", source: "Offer letter" }) });
+  const vantafield = opp({ company: "Vantafield Security", roleTitle: "Principal Product Manager", stageId: STAGE_IDS.offer, source: "Email", ballInCourt: "me", nextAction: "Review the offer and draft a counter", nextActionDue: dateOnly(2), contactIds: [sofia.id], resumeVersionId: rLeader.id, interviewRounds: rounds(3), workMode: "Hybrid", location: "Seattle, WA", comp: comp({ rateType: "salary", baseMin: 188000, baseMax: 188000, bonus: "12% target", equity: "0.08% over 4 years", benefitsNotes: "Full medical, $2k learning budget", pto: "Twenty days per year", source: "Offer letter", employmentType: "w2", exempt: true, bonusTargetPercent: 12, paidHolidays: 10, paidTimeOffDays: 20, benefitsValue: 11000 }) });
   ev(vantafield, "outreach", 30, "Sofia reached out about the principal role.", "Email");
   ev(vantafield, "interview", 10, "Final round onsite.", "Onsite");
   ev(vantafield, "offer", 1, "Verbal offer from Sofia; written offer to follow.", "Phone");
 
   // --- Placed ---------------------------------------------------------------
-  const lumen = opp({ company: "Lumen & Lark", roleTitle: "Product Strategy Contractor", stageId: STAGE_IDS.contractEnded, source: "Direct", ballInCourt: "them", updatedDaysAgo: 20, comp: comp({ rateType: "hourly", baseMin: 96, baseMax: 112, source: "Contract" }) });
+  const lumen = opp({ company: "Lumen & Lark", roleTitle: "Product Strategy Contractor", stageId: STAGE_IDS.contractEnded, source: "Direct", ballInCourt: "them", updatedDaysAgo: 20, comp: comp({ rateType: "hourly", baseMin: 96, baseMax: 112, source: "Contract", employmentType: "1099" }) });
   ev(lumen, "note", 20, "Contract wrapped; good reference available.", "Email");
 
-  const orchard = opp({ company: "Orchard Line Systems", roleTitle: "Fractional Product Lead", stageId: STAGE_IDS.onboarding, source: "Referral", ballInCourt: "them", updatedDaysAgo: 5, comp: comp({ rateType: "contract", baseMin: 18500, source: "Statement of work" }) });
+  const orchard = opp({ company: "Orchard Line Systems", roleTitle: "Fractional Product Lead", stageId: STAGE_IDS.onboarding, source: "Referral", ballInCourt: "them", updatedDaysAgo: 5, comp: comp({ rateType: "contract", baseMin: 18500, source: "Statement of work", contractMonths: 3, employmentType: "c2c", hoursPerWeek: 20 }) });
   ev(orchard, "offer", 9, "Signed a 3-month fractional engagement.", "Email");
 
   // --- Closed ---------------------------------------------------------------

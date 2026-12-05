@@ -8,6 +8,7 @@ const PAGES: [string, string][] = [
   ["Pipeline", "/pipeline/?demo=1"],
   ["Opportunity detail", `/opportunity/?id=${detailId}&demo=1`],
   ["Interviews", "/interviews/?demo=1"],
+  ["Pay", "/pay/?demo=1"],
   ["Resumes", "/resumes/?demo=1"],
   ["Settings", "/settings/?demo=1"],
   ["Today (empty)", "/"],
@@ -34,6 +35,19 @@ for (const scheme of ["light", "dark"] as const) {
         expect(await seriousViolations(page)).toEqual([]);
       });
     }
+
+    test("Compare Pay with comp shown and every section open has no serious violations", async ({ page }) => {
+      await page.goto("/pay/?demo=1");
+      await expect(page.locator("main h1")).toBeVisible();
+      await page.getByRole("switch", { name: "Hide Comp" }).click();
+      const show = page.getByRole("button", { name: "Show Breakdown" });
+      await expect(show.first()).toBeVisible();
+      while (await show.count()) await show.first().click();
+      await page.getByRole("button", { name: "Edit Current Pay" }).click();
+      await page.getByRole("button", { name: "Edit Pay Details" }).first().click();
+      await page.getByRole("button", { name: "How this is calculated" }).click();
+      expect(await seriousViolations(page)).toEqual([]);
+    });
 
     test("merge import review and its error state have no serious violations", async ({ page }) => {
       await page.goto("/settings/?demo=1");
