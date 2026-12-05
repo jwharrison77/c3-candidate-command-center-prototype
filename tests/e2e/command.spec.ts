@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { liveRegion, tabTo, tabUntilFocused } from "./helpers";
+import { focusSettled, liveRegion, tabTo, tabUntilFocused } from "./helpers";
 
 test("opens with N, Ctrl+K and Cmd+K, not while typing", async ({ page }) => {
   await page.goto("/pipeline/?demo=1");
@@ -37,6 +37,7 @@ test("create an opportunity and log an event without a mouse", async ({ page }) 
   await page.keyboard.press("Enter");
   await expect(liveRegion(page)).toHaveText("Saved Keyboardia");
   await expect(page.getByRole("dialog")).toBeHidden();
+  await focusSettled(page);
 
   await page.keyboard.press("n");
   await expect(page.getByRole("combobox", { name: "Search actions and opportunities" })).toBeFocused();
