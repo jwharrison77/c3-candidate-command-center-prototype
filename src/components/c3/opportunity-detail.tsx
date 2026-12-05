@@ -583,7 +583,7 @@ function ContactsSection({ opp }: { opp: Opportunity }) {
                   {c.company ? ` · ${c.company}` : ""}
                 </p>
                 {c.email ? (
-                  <a className="break-all underline underline-offset-2" href={`mailto:${c.email}`}>
+                  <a className="inline-flex min-h-11 items-center break-all underline underline-offset-2" href={`mailto:${c.email}`}>
                     {c.email}
                   </a>
                 ) : null}
@@ -601,7 +601,7 @@ function ContactsSection({ opp }: { opp: Opportunity }) {
 
       {available.length ? (
         <form
-          className="flex flex-wrap items-end gap-2"
+          className="grid gap-2 sm:flex sm:items-end"
           onSubmit={(e) => {
             e.preventDefault();
             if (!existing) return;
@@ -610,7 +610,7 @@ function ContactsSection({ opp }: { opp: Opportunity }) {
             setExisting("");
           }}
         >
-          <Field label="Link an Existing Contact" className="min-w-48 flex-1">
+          <Field label="Link an Existing Contact" className="min-w-0 sm:min-w-48 sm:flex-1">
             {(p) => (
               <NativeSelect {...p} value={existing} onChange={(e) => setExisting(e.target.value)}>
                 <option value="">Choose a contact</option>
@@ -623,7 +623,7 @@ function ContactsSection({ opp }: { opp: Opportunity }) {
               </NativeSelect>
             )}
           </Field>
-          <Button type="submit" variant="outline" size="lg" disabled={!existing}>
+          <Button type="submit" variant="outline" size="lg" disabled={!existing} className="w-fit">
             Link Contact
           </Button>
         </form>

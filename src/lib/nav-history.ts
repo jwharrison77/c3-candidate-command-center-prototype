@@ -80,12 +80,22 @@ export function subscribeNavHistory(onChange: () => void): () => void {
  * stored current page is the one just left; after, it's the stored previous.
  */
 export function backTarget(history: NavHistory, here: string): string | null {
-  const samePage = (a: string | null) => !!a && stripHash(a) === stripHash(here);
+  const samePage = (a: string | null) => !!a && pageKey(a) === pageKey(here);
   const candidate = samePage(history.current) ? history.previous : history.current;
   return candidate && !samePage(candidate) ? candidate : null;
 }
 
 const stripHash = (path: string) => path.split("#")[0];
+
+/**
+ * What makes two paths the same page: the route, plus the id on an
+ * opportunity page. Other query values (like demo=1) and the hash don't count.
+ */
+function pageKey(path: string): string {
+  const pathname = stripHash(path).split("?")[0];
+  const id = opportunityIdFrom(path);
+  return id ? `${pathname}?id=${id}` : pathname;
+}
 
 /** "/opportunity/?id=x" gives "x", anything else null. */
 export function opportunityIdFrom(path: string): string | null {

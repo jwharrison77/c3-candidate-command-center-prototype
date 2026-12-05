@@ -37,7 +37,7 @@ function InterviewItem({ iv }: { iv: Interview }) {
       </div>
       {o ? (
         <p>
-          <Link href={`/opportunity/?id=${o.id}`} className="font-medium underline-offset-2 hover:underline">
+          <Link href={`/opportunity/?id=${o.id}`} className="inline-flex min-h-11 items-center font-medium underline-offset-2 hover:underline">
             {o.company}
           </Link>
           <span className="text-muted-foreground"> · {o.roleTitle}</span>

@@ -16,6 +16,9 @@ describe("nav history", () => {
     expect(backTarget({ current: "/pay/#pay-1", previous: "/" }, opp)).toBe("/pay/#pay-1");
     expect(backTarget({ current: opp, previous: "/pay/#pay-1" }, opp)).toBe("/pay/#pay-1");
     expect(backTarget({ current: `${opp}#comp-abc`, previous: "/" }, opp)).toBe("/");
+    // Extra query values like demo=1 are still the same page.
+    expect(backTarget({ current: `${opp}&demo=1`, previous: "/settings/?demo=1" }, opp)).toBe("/settings/?demo=1");
+    expect(backTarget({ current: "/opportunity/?id=other", previous: "/" }, opp)).toBe("/opportunity/?id=other");
   });
 
   it("has no target for a fresh tab or when the only page is this one", () => {
