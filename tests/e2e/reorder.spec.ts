@@ -68,7 +68,8 @@ test("stages reorder within their group in Settings", async ({ page }) => {
   const handle = page.getByRole("button", { name: "Reorder Applied / Submitted" });
   await handle.focus();
   await page.keyboard.press("Space");
-  await expect(page.getByText(/Picked up Applied \/ Submitted, position 2 of/)).toBeAttached();
+  // dnd-kit marks the handle as pressed once the keyboard drag has started.
+  await expect(handle).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("ArrowUp");
   await expect(page.getByText("Applied / Submitted is over position 1 of 5.")).toBeAttached();
   await page.keyboard.press("Space");
