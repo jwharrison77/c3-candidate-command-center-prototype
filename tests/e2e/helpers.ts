@@ -78,3 +78,14 @@ export async function tabUntilFocused(page: Page, target: import("@playwright/te
   }
   throw new Error("tabUntilFocused: target never received focus");
 }
+
+/**
+ * Wait for a closed dialog to finish handing focus back. Radix restores focus
+ * just after the dialog unmounts; a shortcut pressed in that gap can have its
+ * focus taken away again. People can't type that fast, but tests can.
+ */
+export async function focusSettled(page: Page) {
+  await page.evaluate(
+    () => new Promise<void>((resolve) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())), 0)),
+  );
+}

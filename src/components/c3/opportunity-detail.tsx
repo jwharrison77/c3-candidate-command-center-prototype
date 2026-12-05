@@ -37,7 +37,7 @@ import {
   StageBadge,
 } from "@/components/c3/badges";
 import { CompHidden, useHideComp } from "@/components/c3/comp";
-import { Field, NativeSelect, TextArea, TextInput } from "@/components/c3/field";
+import { Field, MoneyInput, NativeSelect, TextArea, TextInput } from "@/components/c3/field";
 import { EventForm, InterviewForm, StageOptions } from "@/components/c3/forms";
 import { MoveToMenu, useStageMover } from "@/components/c3/move";
 import {
@@ -49,7 +49,7 @@ import {
   findStage,
   formatDate,
   formatDateTimeWithZone,
-  formatMoney,
+  formatMoneyInput,
   interviewsFor,
   isStale,
   parseDue,
@@ -722,8 +722,8 @@ function CompSection({ opp }: { opp: Opportunity }) {
   const { guard } = useActions();
   const c = opp.comp;
   const [rateType, setRateType] = useState<RateType>(c?.rateType ?? "salary");
-  const [baseMin, setBaseMin] = useState(c?.baseMin?.toString() ?? "");
-  const [baseMax, setBaseMax] = useState(c?.baseMax?.toString() ?? "");
+  const [baseMin, setBaseMin] = useState(c?.baseMin === undefined ? "" : formatMoneyInput(String(c.baseMin)));
+  const [baseMax, setBaseMax] = useState(c?.baseMax === undefined ? "" : formatMoneyInput(String(c.baseMax)));
   const [bonus, setBonus] = useState(c?.bonus ?? "");
   const [equity, setEquity] = useState(c?.equity ?? "");
   const [benefitsNotes, setBenefits] = useState(c?.benefitsNotes ?? "");
@@ -750,8 +750,8 @@ function CompSection({ opp }: { opp: Opportunity }) {
     const next: Record<string, string> = {};
     const min = num(baseMin);
     const max = num(baseMax);
-    if (min !== undefined && (Number.isNaN(min) || min < 0)) next.baseMin = "Enter a number, like 150000.";
-    if (max !== undefined && (Number.isNaN(max) || max < 0)) next.baseMax = "Enter a number, like 180000.";
+    if (min !== undefined && (Number.isNaN(min) || min < 0)) next.baseMin = "Enter an amount, like $150,000.";
+    if (max !== undefined && (Number.isNaN(max) || max < 0)) next.baseMax = "Enter an amount, like $180,000.";
     if (min !== undefined && max !== undefined && min > max) next.baseMax = "The maximum should be at least the minimum.";
     setErrors(next);
     if (Object.keys(next).length) return;
@@ -787,7 +787,7 @@ function CompSection({ opp }: { opp: Opportunity }) {
         </div>
       ) : null}
       <form onSubmit={submit} noValidate className="grid gap-5" aria-labelledby={`comp-${opp.id}`}>
-        <div className="grid gap-x-6 gap-y-5 sm:grid-cols-3">
+        <div className="field-grid grid gap-x-6 gap-y-5 sm:grid-cols-3">
           <Field label="Rate Type">
             {(p) => (
               <NativeSelect {...p} value={rateType} onChange={(e) => setRateType(e.target.value as RateType)}>
@@ -799,11 +799,11 @@ function CompSection({ opp }: { opp: Opportunity }) {
               </NativeSelect>
             )}
           </Field>
-          <Field label="Base Minimum" error={errors.baseMin} hint={baseMin && !errors.baseMin && num(baseMin) !== undefined && !Number.isNaN(num(baseMin)) ? formatMoney(num(baseMin) as number) : undefined}>
-            {(p) => <TextInput {...p} inputMode="numeric" value={baseMin} onChange={(e) => setBaseMin(e.target.value)} />}
+          <Field label="Base Minimum" error={errors.baseMin}>
+            {(p) => <MoneyInput {...p} value={baseMin} onValueChange={setBaseMin} />}
           </Field>
           <Field label="Base Maximum" error={errors.baseMax}>
-            {(p) => <TextInput {...p} inputMode="numeric" value={baseMax} onChange={(e) => setBaseMax(e.target.value)} />}
+            {(p) => <MoneyInput {...p} value={baseMax} onValueChange={setBaseMax} />}
           </Field>
           <Field label="Bonus">{(p) => <TextInput {...p} value={bonus} onChange={(e) => setBonus(e.target.value)} />}</Field>
           <Field label="Equity">{(p) => <TextInput {...p} value={equity} onChange={(e) => setEquity(e.target.value)} />}</Field>

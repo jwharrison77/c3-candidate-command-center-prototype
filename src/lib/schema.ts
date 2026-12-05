@@ -50,6 +50,11 @@ export const EVENT_TYPES = [
 ] as const;
 /** How the person would be paid: W-2 employee, 1099 contractor, or corp-to-corp. */
 export const EMPLOYMENT_TYPES = ["w2", "1099", "c2c"] as const;
+/**
+ * When overtime starts for non-exempt employees. Federal law only counts
+ * hours over 40 a week; some states also count hours over a daily limit.
+ */
+export const OVERTIME_RULES = ["weekly", "daily-8", "california", "california-4x10", "daily-12"] as const;
 export const INTERVIEW_FORMATS = ["Phone", "Recorded", "Zoom", "Onsite"] as const;
 export const CONTACT_TYPES = ["recruiter", "hiring_manager", "referrer", "interviewer"] as const;
 export const STAGE_GROUPS = ["prospecting", "active", "placed", "closed"] as const;
@@ -62,6 +67,7 @@ export type RoundStatus = (typeof ROUND_STATUSES)[number];
 export type RateType = (typeof RATE_TYPES)[number];
 export type EventType = (typeof EVENT_TYPES)[number];
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
+export type OvertimeRule = (typeof OVERTIME_RULES)[number];
 export type InterviewFormat = (typeof INTERVIEW_FORMATS)[number];
 export type ContactType = (typeof CONTACT_TYPES)[number];
 export type StageGroup = (typeof STAGE_GROUPS)[number];
@@ -139,6 +145,9 @@ const payTerms = {
   /** Exempt from overtime (typical for salaried roles). */
   exempt: z.boolean().optional(),
   hoursPerWeek: z.number().positive().max(100).optional(),
+  /** Workdays a week, so daily overtime rules know how long each day is. */
+  daysPerWeek: z.number().int().min(1).max(7).optional(),
+  overtimeRule: z.enum(OVERTIME_RULES).optional(),
   paidHolidays: z.number().min(0).max(60).optional(),
   paidTimeOffDays: z.number().min(0).max(120).optional(),
   /** Health and similar benefits offered at all. */

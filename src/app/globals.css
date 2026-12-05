@@ -209,6 +209,22 @@
   }
 }
 
+/*
+ * Form grids: fields in the same row share their label, control and hint
+ * rows, so controls line up even when one label wraps or one field has a
+ * hint. Browsers without subgrid fall back to fields aligned at the top.
+ */
+@supports (grid-template-rows: subgrid) {
+  .field-grid > [data-field] {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 0.5rem;
+  }
+  .field-grid > [data-field] > label {
+    align-self: end;
+  }
+}
+
 /* Disable all motion when the user asks for it. Celebrations fall back to a static badge. */
 @media (prefers-reduced-motion: reduce) {
   *,

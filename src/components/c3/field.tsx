@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { formatMoneyInput } from "@/lib/derive";
 import { cn } from "@/lib/utils";
 
 /**
@@ -33,7 +35,10 @@ export function Field({
   const errorId = `${id}-error`;
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
   return (
-    <div className={cn("grid min-w-0 gap-2", className)}>
+    // content-start keeps the label and control at the top when a neighbour
+    // in the same row is taller (from a hint or error), so controls line up.
+    // Inside a .field-grid, globals.css lines up label, control and hint rows across the row.
+    <div data-field className={cn("grid min-w-0 content-start gap-2", className)}>
       <label htmlFor={id} className="font-medium">
         {label}
         {required ? <span className="font-normal text-muted-foreground"> (required)</span> : null}
@@ -44,15 +49,19 @@ export function Field({
         "aria-invalid": error ? true : undefined,
         "aria-required": required ? true : undefined,
       })}
-      {hint ? (
-        <p id={hintId} className="text-sm text-muted-foreground">
-          {hint}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={errorId} className="text-sm font-medium text-destructive">
-          {error}
-        </p>
+      {hint || error ? (
+        <div className="grid content-start gap-2">
+          {hint ? (
+            <p id={hintId} className="text-sm text-muted-foreground">
+              {hint}
+            </p>
+          ) : null}
+          {error ? (
+            <p id={errorId} className="text-sm font-medium text-destructive">
+              {error}
+            </p>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );
@@ -69,7 +78,37 @@ export function TextArea(props: React.ComponentProps<"textarea">) {
   return <textarea rows={3} {...props} className={cn(controlBase, "min-h-24 py-2.5 leading-normal", props.className)} />;
 }
 
-/** Native select: the most robust option for keyboard and screen reader users. */
-export function NativeSelect(props: React.ComponentProps<"select">) {
-  return <select {...props} className={cn(controlBase, "h-11 pr-9", props.className)} />;
+/**
+ * Text input for a money amount. On blur it tidies the value into accounting
+ * format, like $168,000.00. Forms parse it back by stripping "$" and ",".
+ */
+export function MoneyInput({ value, onValueChange, onBlur, ...props }: Omit<React.ComponentProps<"input">, "value" | "onChange"> & { value: string; onValueChange: (value: string) => void }) {
+  return (
+    <TextInput
+      {...props}
+      inputMode="decimal"
+      autoComplete="off"
+      value={value}
+      onChange={(e) => onValueChange(e.target.value)}
+      onBlur={(e) => {
+        const tidy = formatMoneyInput(value);
+        if (tidy !== value) onValueChange(tidy);
+        onBlur?.(e);
+      }}
+    />
+  );
+}
+
+/**
+ * Native select: the most robust option for keyboard and screen reader users.
+ * The browser's own arrow sits too close to the edge, so it's replaced with
+ * one inset 12px from the right.
+ */
+export function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
+  return (
+    <div className={cn("relative min-w-0", className)}>
+      <select {...props} className={cn(controlBase, "h-11 appearance-none pr-10")} />
+      <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+    </div>
+  );
 }

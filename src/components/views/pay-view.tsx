@@ -8,10 +8,11 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Pill } from "@/components/c3/badges";
 import { CompHidden, useHideComp } from "@/components/c3/comp";
 import { CopyPromptButton } from "@/components/c3/copy-prompt-button";
-import { Field, NativeSelect, TextInput } from "@/components/c3/field";
-import { compSummary, formatMoney, stageGroupOf } from "@/lib/derive";
+import { Field, MoneyInput, NativeSelect, TextInput } from "@/components/c3/field";
+import { compSummary, formatMoney, formatMoneyInput, stageGroupOf } from "@/lib/derive";
 import {
   EMPLOYMENT_LABELS,
+  OVERTIME_RULE_SPECS,
   assumptionsFrom,
   compInputs,
   computePay,
@@ -25,7 +26,7 @@ import {
   type PayInput,
 } from "@/lib/pay";
 import { buildPayPrompt } from "@/lib/pay-prompt";
-import { EMPLOYMENT_TYPES, type C3Document, type CompPackage, type CurrentPay, type EmploymentType, type Opportunity, type PayProfile } from "@/lib/schema";
+import { EMPLOYMENT_TYPES, OVERTIME_RULES, type C3Document, type CompPackage, type CurrentPay, type EmploymentType, type Opportunity, type OvertimeRule, type PayProfile } from "@/lib/schema";
 import { useActions, useDoc } from "@/lib/store/context";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +41,9 @@ type Tri = "" | "yes" | "no";
 interface TermsState {
   employmentType: "" | EmploymentType;
   exempt: Tri;
+  overtimeRule: "" | OvertimeRule;
   hoursPerWeek: string;
+  daysPerWeek: string;
   paidHolidays: string;
   paidTimeOffDays: string;
   benefitsOffered: Tri;
@@ -50,10 +53,11 @@ interface TermsState {
 }
 type Terms = Pick<
   CompPackage,
-  "employmentType" | "exempt" | "hoursPerWeek" | "paidHolidays" | "paidTimeOffDays" | "benefitsOffered" | "benefitsValue" | "retirementMatchPercent" | "bonusTargetPercent"
+  "employmentType" | "exempt" | "overtimeRule" | "hoursPerWeek" | "daysPerWeek" | "paidHolidays" | "paidTimeOffDays" | "benefitsOffered" | "benefitsValue" | "retirementMatchPercent" | "bonusTargetPercent"
 >;
 
 const str = (n: number | undefined) => (n === undefined ? "" : String(n));
+const moneyStr = (n: number | undefined) => (n === undefined ? "" : formatMoneyInput(String(n)));
 const tri = (b: boolean | undefined): Tri => (b === undefined ? "" : b ? "yes" : "no");
 const fromTri = (t: Tri) => (t === "" ? undefined : t === "yes");
 
@@ -61,11 +65,13 @@ function termsState(c: Partial<Terms> | undefined): TermsState {
   return {
     employmentType: c?.employmentType ?? "",
     exempt: tri(c?.exempt),
+    overtimeRule: c?.overtimeRule ?? "",
     hoursPerWeek: str(c?.hoursPerWeek),
+    daysPerWeek: str(c?.daysPerWeek),
     paidHolidays: str(c?.paidHolidays),
     paidTimeOffDays: str(c?.paidTimeOffDays),
     benefitsOffered: tri(c?.benefitsOffered),
-    benefitsValue: str(c?.benefitsValue),
+    benefitsValue: moneyStr(c?.benefitsValue),
     retirementMatchPercent: str(c?.retirementMatchPercent),
     bonusTargetPercent: str(c?.bonusTargetPercent),
   };
@@ -89,10 +95,20 @@ function readTerms(s: TermsState, errors: Record<string, string>): Terms {
     }
     return r;
   };
+  const wholeNum = (key: keyof TermsState, min: number, max: number, example: string) => {
+    const n = num(key, min, max, example);
+    if (n !== undefined && !Number.isInteger(n)) {
+      errors[key] = `Enter a whole number from ${min} to ${max}, like ${example}.`;
+      return undefined;
+    }
+    return n;
+  };
   return {
     employmentType: s.employmentType || undefined,
     exempt: fromTri(s.exempt),
+    overtimeRule: s.overtimeRule || undefined,
     hoursPerWeek: num("hoursPerWeek", 1, 100, "40"),
+    daysPerWeek: wholeNum("daysPerWeek", 1, 7, "5"),
     paidHolidays: num("paidHolidays", 0, 60, "10"),
     paidTimeOffDays: num("paidTimeOffDays", 0, 120, "15"),
     benefitsOffered: fromTri(s.benefitsOffered),
@@ -108,8 +124,13 @@ function TermsFields({ state, set, errors }: { state: TermsState; set: (patch: P
       {(p) => <TextInput {...p} inputMode="decimal" value={state[key]} onChange={(e) => set({ [key]: e.target.value })} />}
     </Field>
   );
+  const money = (key: keyof TermsState, label: string, hint?: string) => (
+    <Field label={label} hint={hint} error={errors[key]}>
+      {(p) => <MoneyInput {...p} value={state[key]} onValueChange={(v) => set({ [key]: v })} />}
+    </Field>
+  );
   return (
-    <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="field-grid grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
       <Field label="Employment Type">
         {(p) => (
           <NativeSelect {...p} value={state.employmentType} onChange={(e) => set({ employmentType: e.target.value as TermsState["employmentType"] })}>
@@ -131,6 +152,20 @@ function TermsFields({ state, set, errors }: { state: TermsState; set: (patch: P
           </NativeSelect>
         )}
       </Field>
+      <Field label="Overtime Rule" hint="Used when overtime is paid. Rules vary by state, so check where the work is done">
+        {(p) => (
+          <NativeSelect {...p} value={state.overtimeRule} onChange={(e) => set({ overtimeRule: e.target.value as TermsState["overtimeRule"] })}>
+            <option value="">Not Sure (Federal Rule)</option>
+            {OVERTIME_RULES.map((r) => (
+              <option key={r} value={r}>
+                {OVERTIME_RULE_SPECS[r].label}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </Field>
+      {text("hoursPerWeek", "Hours per Week")}
+      {text("daysPerWeek", "Workdays per Week", "Hours are spread evenly across these days")}
       <Field label="Benefits Offered">
         {(p) => (
           <NativeSelect {...p} value={state.benefitsOffered} onChange={(e) => set({ benefitsOffered: e.target.value as Tri })}>
@@ -140,10 +175,9 @@ function TermsFields({ state, set, errors }: { state: TermsState; set: (patch: P
           </NativeSelect>
         )}
       </Field>
-      {text("hoursPerWeek", "Hours per Week")}
       {text("paidHolidays", "Paid Holidays per Year")}
       {text("paidTimeOffDays", "Paid Vacation Days per Year")}
-      {text("benefitsValue", "Employer-Paid Benefits per Year", "What the employer pays toward health and other benefits you'd use")}
+      {money("benefitsValue", "Employer-Paid Benefits per Year", "What the employer pays toward health and other benefits you'd use")}
       {text("retirementMatchPercent", "Retirement Match (%)")}
       {text("bonusTargetPercent", "Target Bonus (%)")}
     </div>
@@ -314,11 +348,11 @@ function CurrentPayForm({ profile, onDone, canCancel }: { profile: PayProfile | 
   const { guard } = useActions();
   const c = profile?.current;
   const [rateType, setRateType] = useState<CurrentPay["rateType"]>(c?.rateType ?? "salary");
-  const [amount, setAmount] = useState(str(c?.amount));
+  const [amount, setAmount] = useState(moneyStr(c?.amount));
   const [label, setLabel] = useState(c?.label ?? "");
   const [terms, setTerms] = useState(() => termsState(c));
   const [daysOff, setDaysOff] = useState(str(profile?.daysOffPerYear ?? 20));
-  const [coverage, setCoverage] = useState(str(profile?.healthCoverageCost ?? 0));
+  const [coverage, setCoverage] = useState(moneyStr(profile?.healthCoverageCost ?? 0));
   const [home, setHome] = useState(profile?.homeLocation ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -347,7 +381,7 @@ function CurrentPayForm({ profile, onDone, canCancel }: { profile: PayProfile | 
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-6" aria-label="Current pay">
-      <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="field-grid grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Pay Type">
           {(p) => (
             <NativeSelect {...p} value={rateType} onChange={(e) => setRateType(e.target.value as CurrentPay["rateType"])}>
@@ -357,7 +391,7 @@ function CurrentPayForm({ profile, onDone, canCancel }: { profile: PayProfile | 
           )}
         </Field>
         <Field label="Pay" required error={errors.amount}>
-          {(p) => <TextInput {...p} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />}
+          {(p) => <MoneyInput {...p} value={amount} onValueChange={setAmount} />}
         </Field>
         <Field label="Where" hint={'For example, "Acme (most recent)"'}>
           {(p) => <TextInput {...p} value={label} onChange={(e) => setLabel(e.target.value)} />}
@@ -370,12 +404,12 @@ function CurrentPayForm({ profile, onDone, canCancel }: { profile: PayProfile | 
       </fieldset>
       <fieldset className="grid min-w-0 gap-4">
         <legend className="mb-2 font-semibold">Your assumptions</legend>
-        <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="field-grid grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Days Off You Take per Year" hint="Holidays plus vacation. Hourly and contract work usually doesn't pay for these." error={errors.daysOff}>
             {(p) => <TextInput {...p} inputMode="numeric" value={daysOff} onChange={(e) => setDaysOff(e.target.value)} />}
           </Field>
           <Field label="Your Own Health Coverage Cost per Year" hint="What you'd pay when a job has no benefits. Use 0 if you're covered elsewhere." error={errors.coverage}>
-            {(p) => <TextInput {...p} inputMode="decimal" value={coverage} onChange={(e) => setCoverage(e.target.value)} />}
+            {(p) => <MoneyInput {...p} value={coverage} onValueChange={setCoverage} />}
           </Field>
           <Field label="Where You Live" hint="City and state, used in the AI prompt for market pay and taxes">
             {(p) => <TextInput {...p} value={home} onChange={(e) => setHome(e.target.value)} />}
@@ -727,7 +761,7 @@ function HowItWorks() {
           <li>A year has 260 weekdays. Your days off come out of those; only the ones the job pays for count toward pay.</li>
           <li>Salary already covers paid holidays and vacation. Hourly and contract pay usually covers hours worked only.</li>
           <li>W-2 employees pay 7.65% for Social Security and Medicare, and the employer pays the other 7.65%. 1099 and C2C workers pay both halves, about 6.5% more of their pay.</li>
-          <li>Non-exempt employees get 1.5 times pay for hours over 40 a week. Exempt employees and contractors don&apos;t.</li>
+          <li>Non-exempt employees get 1.5 times pay for hours over 40 a week. With a daily overtime rule, hours over the daily limit count too, and California pays 2 times past 12 hours a day and on a seventh straight workday after 8 hours. Hours are taken as spread evenly across the workdays. Exempt employees and contractors don&apos;t get overtime.</li>
           <li>Comparable yearly value is cash pay (base, paid time off, overtime and target bonus) plus retirement match and employer-paid benefits, minus self-employment tax and any health coverage you&apos;d have to buy.</li>
           <li>Income tax isn&apos;t included because it depends on your state and household. Use Ask AI About This Offer for a take-home estimate.</li>
           <li>The Social Security wage base and the deduction for half of self-employment tax are left out, so 1099 estimates run slightly low for very high earners.</li>
