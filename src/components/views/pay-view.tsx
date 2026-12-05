@@ -210,16 +210,27 @@ function Assumed({ items }: { items: string[] }) {
   );
 }
 
+/**
+ * One amount column. For a range, each cell shows the low end with "to" and
+ * the high end beneath it, so the table stays narrow enough for 320px.
+ */
 function BreakdownTable({ low, high, caption }: { low: PayBreakdown; high?: PayBreakdown; caption: string }) {
-  const showHigh = high && high.totalValue !== low.totalValue;
+  const showHigh = !!high && high.totalValue !== low.totalValue;
+  const amount = (lowValue: number, highValue: number | undefined, fmt: (n: number) => string, strong = false) => (
+    <td className={cn("py-2 pl-3 text-right tabular-nums", strong && "font-semibold")}>
+      <span className="block">{fmt(lowValue)}</span>
+      {showHigh && highValue !== undefined && Math.round(highValue) !== Math.round(lowValue) ? (
+        <span className="block text-sm font-normal text-muted-foreground">to {fmt(highValue)}</span>
+      ) : null}
+    </td>
+  );
   return (
     <table className="w-full text-left">
       <caption className="sr-only">{caption}</caption>
       <thead>
         <tr className="border-b text-sm text-muted-foreground">
           <th scope="col" className="py-2 pr-3 font-medium">Item</th>
-          <th scope="col" className="py-2 pl-3 text-right font-medium">{showHigh ? "Low End" : "Per Year"}</th>
-          {showHigh ? <th scope="col" className="py-2 pl-3 text-right font-medium">High End</th> : null}
+          <th scope="col" className="py-2 pl-3 text-right font-medium">{showHigh ? "Per Year, Low to High" : "Per Year"}</th>
         </tr>
       </thead>
       <tbody>
@@ -229,19 +240,16 @@ function BreakdownTable({ low, high, caption }: { low: PayBreakdown; high?: PayB
               <span className="block">{l.label}</span>
               <span className="block text-sm text-muted-foreground">{l.detail}</span>
             </th>
-            <td className="py-2 pl-3 text-right tabular-nums">{signed(l.amount)}</td>
-            {showHigh ? <td className="py-2 pl-3 text-right tabular-nums">{signed(high.lines.find((h) => h.key === l.key)?.amount ?? 0)}</td> : null}
+            {amount(l.amount, high?.lines.find((h) => h.key === l.key)?.amount, signed)}
           </tr>
         ))}
-        <tr>
+        <tr className="align-top">
           <th scope="row" className="py-2 pr-3 font-semibold">Comparable yearly value</th>
-          <td className="py-2 pl-3 text-right font-semibold tabular-nums">{formatMoney(low.totalValue)}</td>
-          {showHigh ? <td className="py-2 pl-3 text-right font-semibold tabular-nums">{formatMoney(high.totalValue)}</td> : null}
+          {amount(low.totalValue, high?.totalValue, formatMoney, true)}
         </tr>
-        <tr>
+        <tr className="align-top">
           <th scope="row" className="py-2 pr-3 font-normal text-muted-foreground">Per hour worked</th>
-          <td className="py-2 pl-3 text-right tabular-nums text-muted-foreground">{cents(low.effectiveHourly)}</td>
-          {showHigh ? <td className="py-2 pl-3 text-right tabular-nums text-muted-foreground">{cents(high.effectiveHourly)}</td> : null}
+          {amount(low.effectiveHourly, high?.effectiveHourly, cents)}
         </tr>
       </tbody>
     </table>
