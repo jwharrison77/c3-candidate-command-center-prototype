@@ -85,7 +85,7 @@
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.5rem; /* 8px cards and inputs (design system) */
   /* Canvas page, white cards, Midnight text. */
   --background: #f3f5f8;
   --surface: #e8ecf2;

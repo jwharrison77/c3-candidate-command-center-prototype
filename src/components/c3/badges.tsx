@@ -54,22 +54,22 @@ export function Pill({
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium leading-5",
+        "inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium leading-5",
         TONES[tone],
         className,
       )}
     >
-      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-      <span className="truncate">{children}</span>
+      <Icon aria-hidden="true" className="size-4 shrink-0" />
+      <span className="min-w-0">{children}</span>
     </span>
   );
 }
 
 export function BallBadge({ ball }: { ball: BallInCourt }) {
   return ball === "me" ? (
-    <Pill tone="me" icon={Hand}>Your move</Pill>
+    <Pill tone="me" icon={Hand}>Your Move</Pill>
   ) : (
-    <Pill tone="them" icon={Hourglass}>Waiting on them</Pill>
+    <Pill tone="them" icon={Hourglass}>Waiting on Them</Pill>
   );
 }
 
@@ -78,7 +78,7 @@ export function FreshnessBadge({ days }: { days: number }) {
 }
 
 export function HoldBadge() {
-  return <Pill tone="hold" icon={Pause}>On hold</Pill>;
+  return <Pill tone="hold" icon={Pause}>On Hold</Pill>;
 }
 
 export function OverdueBadge() {
@@ -127,8 +127,8 @@ export const SOURCE_ICONS: Record<Source, LucideIcon> = {
 export function SourceLabel({ source, atsName }: { source: Source; atsName?: string }) {
   const Icon = SOURCE_ICONS[source];
   return (
-    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+    <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+      <Icon aria-hidden="true" className="size-4 shrink-0" />
       <span>
         <span className="sr-only">Source: </span>
         {source === "ATS" && atsName ? `ATS · ${atsName}` : source}
