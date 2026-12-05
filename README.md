@@ -53,6 +53,8 @@ Pull requests run the full test suite, including Playwright and axe, from `.gith
 - Next.js 16 (App Router) with `output: 'export'`, TypeScript strict, Tailwind CSS v4, shadcn/ui on Radix, dnd-kit, cmdk, zod, date-fns.
 - `src/lib/schema.ts`: data model and zod schemas. Everything is one versioned document (`schemaVersion: 1`), validated on load and on import.
 - `src/lib/store/`: the repository layer. Components never touch storage directly. `storage.ts` is the only module that uses Web Storage, so Phase 1 can replace it with Supabase.
+- `src/lib/merge.ts`: merge import. **Settings → Import JSON → Add to My Data** adds records from a backup or a lighter "additions" file (`kind: "c3-additions"`: short refs instead of ids, events and interviews nested under their opportunity). Matching opportunities (same company and role), contacts (same email, or name and company) and resume versions (same name) are reused, so repeating an import adds nothing twice. Existing details are kept; only blank fields are filled in. **Replace All Data** restores a full backup.
+- `src/lib/ai-prompt.ts`: **Settings → Add with AI → Copy AI Prompt** copies a prompt for the AI assistant you already use. It includes your stage ids and the company and role of each tracked opportunity, and asks for an additions file. C³ sends nothing: the prompt only goes where you paste it. A unit test imports the prompt's own example, so the prompt and the format can't drift apart.
 - If stored data fails validation, C³ shows a recovery screen, offers a download of the raw value, and never overwrites it.
 - Accessibility targets WCAG 2.2 AA. See `docs/a11y-contrast.md` and `tests/e2e/`.
 

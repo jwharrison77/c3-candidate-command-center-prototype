@@ -35,6 +35,30 @@ for (const scheme of ["light", "dark"] as const) {
       });
     }
 
+    test("merge import review and its error state have no serious violations", async ({ page }) => {
+      await page.goto("/settings/?demo=1");
+      await expect(page.locator("main h1")).toBeVisible();
+      const paste = page.getByLabel("Or Paste JSON");
+      await paste.fill('{"schemaVersion":1,"kind":"c3-additions","opportunities":[{"company":"A"}]}');
+      await page.getByRole("button", { name: "Review Import" }).click();
+      await expect(page.locator("main").getByRole("alert")).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+      await paste.fill(
+        JSON.stringify({
+          schemaVersion: 1,
+          kind: "c3-additions",
+          opportunities: [
+            { company: "Northwind Example", roleTitle: "PM", stageId: "applied" },
+            { company: "Quillfeather Health", roleTitle: "Senior Product Manager", stageId: "applied", notes: "x", events: [{ type: "note", date: "2026-12-04", summary: "Followed up" }] },
+          ],
+        }),
+      );
+      await page.getByRole("button", { name: "Review Import" }).click();
+      await expect(page.getByRole("alertdialog")).toBeVisible();
+      await page.waitForTimeout(250);
+      expect(await seriousViolations(page)).toEqual([]);
+    });
+
     test("comp visible, sheet, command bar and dialogs have no serious violations", async ({ page }) => {
       await page.goto("/pipeline/?demo=1");
       await expect(page.locator("main h1")).toBeVisible();
