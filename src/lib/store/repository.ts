@@ -17,6 +17,7 @@ import {
   type Stage,
   type WorkspaceSettings,
 } from "@/lib/schema";
+import { planMerge, type ImportInput, type MergePlan, type MergeSummary } from "@/lib/merge";
 import type { DocumentStore } from "./storage";
 
 /**
@@ -163,6 +164,22 @@ export class Repository {
   /** Replace everything (import or "start fresh"). Caller has validated `doc`. */
   replaceDocument(doc: C3Document): void {
     this.commit(doc);
+  }
+
+  /** Preview a merge import against the current data without saving anything. */
+  previewMerge(input: ImportInput): MergePlan {
+    return planMerge(this.doc, input);
+  }
+
+  /**
+   * Add imported records to the current data. Re-plans against the latest
+   * document, so changes made since the preview (e.g. in another tab) are kept.
+   */
+  mergeImport(input: ImportInput): MergeSummary {
+    const plan = planMerge(this.doc, input);
+    if (!plan.ok) throw new Error(plan.error);
+    this.commit(plan.doc);
+    return plan.summary;
   }
 
   // -- workspace --------------------------------------------------------------

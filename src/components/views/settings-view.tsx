@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Field, TextInput } from "@/components/c3/field";
 import { ImportPanel } from "@/components/c3/import-panel";
+import { AiPromptPanel } from "@/components/c3/ai-prompt-panel";
 import { backupFilename, downloadText } from "@/lib/backup";
 import { formatDate } from "@/lib/derive";
 import { DEFAULT_STAGES, STAGE_GROUPS, type Stage, type StageGroup } from "@/lib/schema";
@@ -107,6 +108,10 @@ export function SettingsView() {
         <RoundsTemplate key={settings.defaultRounds.join("|")} rounds={settings.defaultRounds} onSave={(r) => guard((x) => x.updateSettings({ defaultRounds: r }), () => "Default rounds saved")} />
       </Card>
 
+      <Card id="ai" title="Add with AI" description="Turn emails, LinkedIn messages and notes into opportunities, activity and interviews using the AI assistant you already use.">
+        <AiPromptPanel />
+      </Card>
+
       <Card id="backup" title="Backup" description="Your data lives only in this browser. Export a backup regularly and keep it somewhere safe.">
         <div className="grid gap-2">
           <div>
@@ -134,7 +139,7 @@ export function SettingsView() {
         </div>
         <div className="grid min-w-0 gap-2 border-t pt-4">
           <h3 className="text-sm font-semibold">Import JSON</h3>
-          <p className="text-sm text-muted-foreground">Restores a backup. You&apos;ll see what&apos;s in the file and confirm before anything is replaced.</p>
+          <p className="text-sm text-muted-foreground">Add records from an AI reply or another browser, or restore a full backup. You&apos;ll see what will change and confirm first.</p>
           <ImportPanel />
         </div>
       </Card>
