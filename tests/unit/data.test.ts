@@ -92,7 +92,7 @@ describe("derived", () => {
   it("respects staleAfterDays", () => {
     const seed = buildSeed(now);
     const marigold = seed.opportunities.find((o) => o.company === "Marigold Fintech")!;
-    expect(isStale(seed, marigold, now)).toBe(true); // 6 days quiet, threshold 5
+    expect(isStale(seed, marigold, now)).toBe(true); // 6 Days Quiet, threshold 5
     seed.workspace.settings.staleAfterDays = 7;
     expect(isStale(seed, marigold, now)).toBe(false);
   });
@@ -107,7 +107,7 @@ describe("derived", () => {
   });
 
   it("formats comp and resume stats", () => {
-    expect(compSummary({ rateType: "salary", baseMin: 150000, baseMax: 180000 })).toBe("$150,000–$180,000/yr");
+    expect(compSummary({ rateType: "salary", baseMin: 150000, baseMax: 180000 })).toBe("$150,000 to $180,000/yr");
     const seed = buildSeed(now);
     const stats = resumeStats(seed, seed.resumeVersions[0].id);
     expect(stats.used).toBeGreaterThan(0);

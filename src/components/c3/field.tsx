@@ -33,8 +33,8 @@ export function Field({
   const errorId = `${id}-error`;
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
   return (
-    <div className={cn("grid min-w-0 gap-1.5", className)}>
-      <label htmlFor={id} className="text-sm font-medium">
+    <div className={cn("grid min-w-0 gap-2", className)}>
+      <label htmlFor={id} className="font-medium">
         {label}
         {required ? <span className="font-normal text-muted-foreground"> (required)</span> : null}
       </label>
@@ -45,7 +45,7 @@ export function Field({
         "aria-required": required ? true : undefined,
       })}
       {hint ? (
-        <p id={hintId} className="text-xs text-muted-foreground">
+        <p id={hintId} className="text-sm text-muted-foreground">
           {hint}
         </p>
       ) : null}
@@ -59,17 +59,17 @@ export function Field({
 }
 
 const controlBase =
-  "w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive";
+  "w-full min-w-0 rounded-lg border border-input bg-background px-3 text-base text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive";
 
 export function TextInput(props: React.ComponentProps<"input">) {
-  return <input {...props} className={cn(controlBase, "h-9", props.className)} />;
+  return <input {...props} className={cn(controlBase, "h-11", props.className)} />;
 }
 
 export function TextArea(props: React.ComponentProps<"textarea">) {
-  return <textarea rows={3} {...props} className={cn(controlBase, "min-h-20 py-2", props.className)} />;
+  return <textarea rows={3} {...props} className={cn(controlBase, "min-h-24 py-2.5 leading-normal", props.className)} />;
 }
 
 /** Native select: the most robust option for keyboard and screen reader users. */
 export function NativeSelect(props: React.ComponentProps<"select">) {
-  return <select {...props} className={cn(controlBase, "h-9 pr-8", props.className)} />;
+  return <select {...props} className={cn(controlBase, "h-11 pr-9", props.className)} />;
 }

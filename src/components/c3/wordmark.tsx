@@ -25,11 +25,11 @@ export function Wordmark({ compact, onRail, className }: { compact?: boolean; on
         <Box className="size-5" />
       </span>
       {!compact ? (
-        <span aria-hidden="true" className="grid leading-tight">
+        <span aria-hidden="true" className={cn("grid leading-tight", onRail && "rail-collapsed:hidden")}>
           <span className={cn("text-lg font-bold tracking-tight", onRail && "text-rail-fg")}>
             C<sup className={onRail ? "text-rail-accent" : "text-brand"}>3</sup>
           </span>{" "}
-          <span className={cn("text-xs font-medium", onRail ? "text-rail-muted" : "text-muted-foreground")}>
+          <span className={cn("text-xs font-medium whitespace-nowrap", onRail ? "text-rail-muted" : "text-muted-foreground")}>
             Candidate Command Center
           </span>
         </span>

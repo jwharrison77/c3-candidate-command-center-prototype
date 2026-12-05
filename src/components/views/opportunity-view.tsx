@@ -22,7 +22,7 @@ export function OpportunityView() {
     <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4">
       <Link href="/pipeline/" className="inline-flex w-fit items-center gap-1 text-sm underline-offset-2 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
-        Back to pipeline
+        Back to Pipeline
       </Link>
       {opp ? (
         <OpportunityDetail opportunity={opp} onDeleted={() => router.push("/pipeline/")} />
@@ -36,7 +36,7 @@ export function OpportunityView() {
           </p>
           <p className="text-sm">
             <Link href="/pipeline/" className="font-medium underline underline-offset-2">
-              Go to your pipeline
+              Go to Your Pipeline
             </Link>
           </p>
         </div>

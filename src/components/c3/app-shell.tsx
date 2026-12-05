@@ -8,6 +8,8 @@ import {
   FileText,
   FlaskConical,
   KanbanSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Settings,
   Sun,
@@ -37,6 +39,8 @@ function normalize(path: string | null): string {
 
 function NavLinks({ variant }: { variant: "side" | "bottom" }) {
   const pathname = normalize(usePathname());
+  const { railCollapsed } = useC3();
+  const iconOnly = variant === "side" && railCollapsed;
   return (
     <ul className={variant === "side" ? "grid gap-1" : "grid grid-cols-5"}>
       {NAV.map(({ href, label, icon: Icon }) => {
@@ -46,11 +50,13 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
             <Link
               href={href}
               aria-current={current ? "page" : undefined}
+              // Icon-only rail: the browser tooltip shows the name (the link text stays for screen readers).
+              title={iconOnly ? label : undefined}
               className={cn(
-                "flex items-center text-sm font-medium",
+                "flex items-center font-medium",
                 variant === "side"
-                  ? "relative min-h-10 gap-3 rounded-lg px-3"
-                  : "min-h-14 flex-col justify-center gap-0.5 rounded-md px-1 text-xs",
+                  ? "relative min-h-11 gap-3 rounded-lg px-3 rail-collapsed:justify-center rail-collapsed:px-0"
+                  : "min-h-14 flex-col justify-center gap-0.5 rounded-md px-1 text-sm",
                 variant === "side"
                   ? current
                     ? "bg-rail-active text-rail-fg before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-rail-accent"
@@ -62,14 +68,42 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
             >
               <Icon
                 aria-hidden="true"
-                className={cn("size-4", variant === "bottom" && "size-5", variant === "bottom" && current && "text-primary")}
+                className={cn("size-4 shrink-0", variant === "bottom" && "size-5", variant === "bottom" && current && "text-primary", variant === "side" && "rail-collapsed:size-5")}
               />
-              <span className={cn(current && variant === "bottom" && "font-semibold underline underline-offset-4")}>{label}</span>
+              <span
+                className={cn(
+                  current && variant === "bottom" && "font-semibold underline underline-offset-4",
+                  variant === "side" && "rail-collapsed:sr-only",
+                )}
+              >
+                {label}
+              </span>
             </Link>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** Collapses the desktop rail to icons, giving the page (and the Pipeline board) more width. */
+function RailToggle() {
+  const { railCollapsed, setRailCollapsed, announce } = useC3();
+  const Icon = railCollapsed ? PanelLeftOpen : PanelLeftClose;
+  const label = railCollapsed ? "Expand Sidebar" : "Collapse Sidebar";
+  return (
+    <button
+      type="button"
+      title={railCollapsed ? label : undefined}
+      onClick={() => {
+        setRailCollapsed(!railCollapsed);
+        announce(railCollapsed ? "Sidebar expanded" : "Sidebar collapsed");
+      }}
+      className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-rail-muted hover:bg-rail-active hover:text-rail-fg rail-collapsed:justify-center rail-collapsed:px-0"
+    >
+      <Icon aria-hidden="true" className="size-5 shrink-0" />
+      <span className="whitespace-nowrap rail-collapsed:sr-only">{label}</span>
+    </button>
   );
 }
 
@@ -89,7 +123,7 @@ function HideCompToggle() {
         aria-keyshortcuts="Shift+H"
       />
       <label htmlFor="hide-comp" className="text-sm font-medium whitespace-nowrap">
-        Hide comp
+        Hide Comp
       </label>
     </div>
   );
@@ -101,7 +135,7 @@ function DemoBanner() {
   return (
     <section
       aria-label="Demo mode"
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-notice-bg px-4 py-2 text-sm text-notice-fg"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-notice-bg px-4 py-2 text-notice-fg md:px-6"
     >
       <p className="flex items-center gap-2 font-medium">
         <FlaskConical aria-hidden="true" className="size-4" />
@@ -109,10 +143,10 @@ function DemoBanner() {
       </p>
       <div className="flex gap-2">
         <Button size="sm" variant="outline" onClick={resetDemo}>
-          Reset demo
+          Reset Demo
         </Button>
         <Button size="sm" variant="outline" onClick={exitDemo}>
-          Exit demo
+          Exit Demo
         </Button>
       </div>
     </section>
@@ -182,24 +216,30 @@ export function AppShell({ children }: { children: ReactNode }) {
         href="#main"
         className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
-        Skip to content
+        Skip to Content
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-8 bg-rail px-4 py-5 text-rail-fg md:flex [&_:focus-visible]:outline-rail-accent">
+      <aside
+        id="app-rail"
+        className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-8 overflow-hidden bg-rail px-4 py-5 text-rail-fg motion-safe:transition-[width] motion-safe:duration-200 md:flex rail-collapsed:w-[4.5rem] rail-collapsed:px-3 [&_:focus-visible]:outline-rail-accent"
+      >
         <div className="grid gap-1.5">
-          <Wordmark onRail />
-          <p className="pl-[2.875rem] text-xs text-rail-muted">Your job search, cubed.</p>
+          <Wordmark onRail className="rail-collapsed:justify-self-center" />
+          <p className="pl-[2.875rem] text-sm whitespace-nowrap text-rail-muted rail-collapsed:hidden">Your job search, cubed.</p>
         </div>
         <nav aria-label="Main">
           <NavLinks variant="side" />
         </nav>
-        <div className="mt-auto grid gap-3 text-xs text-rail-muted">
-          <p>
-            Shortcuts: <kbd className="font-mono text-rail-fg">N</kbd> quick add,{" "}
-            <kbd className="font-mono text-rail-fg">Ctrl/⌘ K</kbd> search, <kbd className="font-mono text-rail-fg">Shift H</kbd>{" "}
-            hide comp.
-          </p>
-          <p className="border-t border-white/15 pt-3">Design inspired by ADP. Not affiliated with ADP.</p>
+        <div className="mt-auto grid gap-3 text-sm text-rail-muted">
+          <RailToggle />
+          <div className="grid gap-3 rail-collapsed:hidden">
+            <p>
+              Shortcuts: <kbd className="font-mono text-rail-fg">N</kbd> quick add,{" "}
+              <kbd className="font-mono text-rail-fg">Ctrl/⌘ K</kbd> search, <kbd className="font-mono text-rail-fg">Shift H</kbd>{" "}
+              hide comp.
+            </p>
+            <p className="border-t border-white/15 pt-3">Design inspired by ADP. Not affiliated with ADP.</p>
+          </div>
         </div>
       </aside>
 
@@ -215,16 +255,16 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="min-w-0 flex-1 justify-start rounded-full bg-background text-muted-foreground sm:max-w-md"
             >
               <Search aria-hidden="true" />
-              <span className="truncate">Quick add or search</span>
-              <kbd aria-hidden="true" className="ml-auto hidden rounded border px-1.5 font-mono text-xs sm:inline">
+              <span className="truncate">Quick Add or Search</span>
+              <kbd aria-hidden="true" className="ml-auto hidden rounded border px-1.5 font-mono text-sm sm:inline">
                 N
               </kbd>
             </Button>
             <div className="ml-auto flex items-center gap-3">
               {isDemo ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-notice-bg px-2 py-0.5 text-xs font-medium text-notice-fg">
+                <span className="inline-flex items-center gap-1 rounded-full bg-notice-bg px-2 py-0.5 text-sm font-medium text-notice-fg">
                   <FlaskConical aria-hidden="true" className="size-3.5" />
-                  Demo mode
+                  Demo Mode
                 </span>
               ) : null}
               <HideCompToggle />
@@ -233,7 +273,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <DemoBanner />
         </header>
 
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 pt-6 pb-24 outline-none md:px-8 md:pt-8 md:pb-12">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 pt-6 pb-24 outline-none md:px-6 md:pt-8 md:pb-12 xl:px-8">
           {state === null ? (
             <p className="text-sm text-muted-foreground" role="status">
               Loading your job search…

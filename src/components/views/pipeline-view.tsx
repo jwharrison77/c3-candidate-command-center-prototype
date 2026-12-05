@@ -35,11 +35,11 @@ export function PipelineView() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Pipeline</h1>
-          <p className="text-sm text-muted-foreground">Drag cards between stages, or use Move to on any card.</p>
+          <p className="text-sm text-muted-foreground">Drag cards between stages, or use the ⋯ menu on any card to move it.</p>
         </div>
         <Button size="lg" onClick={() => openCommand("new-opportunity")}>
           <Plus aria-hidden="true" />
-          New opportunity
+          New Opportunity
         </Button>
       </div>
 

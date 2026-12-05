@@ -32,7 +32,7 @@ export function RecoveryScreen({ raw, error }: { raw: string; error: string }) {
         <div>
           <Button size="lg" onClick={() => downloadText(rawRecoveryFilename(), raw)}>
             <Download aria-hidden="true" />
-            Download raw data (JSON)
+            Download Raw Data (JSON)
           </Button>
         </div>
       </section>

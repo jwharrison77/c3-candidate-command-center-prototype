@@ -17,7 +17,7 @@ test("opens with N, Ctrl+K and Cmd+K, not while typing", async ({ page }) => {
   await page.keyboard.press("Escape");
   // Typing "n" into a field must not open it
   await page.goto("/settings/?demo=1");
-  await page.getByLabel("Going quiet after (days)").focus();
+  await page.getByLabel("Going Quiet After (Days)").focus();
   await page.keyboard.press("n");
   await expect(page.getByRole("dialog")).toBeHidden();
 });
@@ -45,10 +45,10 @@ test("create an opportunity and log an event without a mouse", async ({ page }) 
   await expect(page.getByRole("combobox", { name: "Search opportunities" })).toBeFocused();
   await page.keyboard.type("Keyboardia");
   await page.keyboard.press("Enter");
-  await expect(page.getByLabel("Event type (required)")).toBeFocused();
+  await expect(page.getByLabel("Event Type (required)")).toBeFocused();
   await tabUntilFocused(page, page.getByLabel("Summary"));
   await page.keyboard.type("Recruiter replied with times");
-  await tabTo(page, (n) => n === "Log event");
+  await tabTo(page, (n) => n === "Log Event");
   await page.keyboard.press("Enter");
   await expect(liveRegion(page)).toHaveText("Logged email for Keyboardia");
 

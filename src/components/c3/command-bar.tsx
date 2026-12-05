@@ -64,7 +64,7 @@ function CommandBody({ initial }: { initial: View }) {
       <span className="min-w-0 flex-1 truncate">
         {o.company} <span className="text-muted-foreground">· {o.roleTitle}</span>
       </span>
-      <span className="text-xs text-muted-foreground">{findStage(doc, o.stageId)?.name}</span>
+      <span className="text-sm text-muted-foreground">{findStage(doc, o.stageId)?.name}</span>
     </CommandItem>
   );
 
@@ -110,16 +110,16 @@ function CommandBody({ initial }: { initial: View }) {
                   <CommandGroup heading="Actions">
                     <CommandItem value="New opportunity add create" onSelect={() => setView({ kind: "new-opportunity" })} className={ITEM}>
                       <Plus aria-hidden="true" />
-                      New opportunity
+                      New Opportunity
                       <CommandShortcut>N</CommandShortcut>
                     </CommandItem>
                     <CommandItem value="Log event activity" onSelect={() => setView({ kind: "pick", purpose: "log-event" })} className={ITEM} disabled={!opps.length}>
                       <MessageSquarePlus aria-hidden="true" />
-                      Log event for an opportunity
+                      Log Event for an Opportunity
                     </CommandItem>
                     <CommandItem value="Schedule interview" onSelect={() => setView({ kind: "pick", purpose: "schedule-interview" })} className={ITEM} disabled={!opps.length}>
                       <CalendarPlus aria-hidden="true" />
-                      Schedule interview
+                      Schedule Interview
                     </CommandItem>
                   </CommandGroup>
                   {opps.length ? (

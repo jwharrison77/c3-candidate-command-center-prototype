@@ -39,6 +39,8 @@ interface C3ContextValue {
   setTheme: (t: ThemePreference) => void;
   lastExportAt: string | undefined;
   markExported: () => void;
+  railCollapsed: boolean;
+  setRailCollapsed: (collapsed: boolean) => void;
   /** Announce a message in the polite live region (and the visible status toast). */
   announce: (message: string) => void;
   message: { text: string; id: number } | null;
@@ -76,6 +78,7 @@ export function C3Provider({ children }: { children: ReactNode }) {
   const [isDemo, setIsDemo] = useState(false);
   const [theme, setThemeState] = useState<ThemePreference>("system");
   const [lastExportAt, setLastExportAt] = useState<string | undefined>();
+  const [railCollapsed, setRailCollapsedState] = useState(false);
   const [message, setMessage] = useState<{ text: string; id: number } | null>(null);
   const [celebrating, setCelebrating] = useState<ReadonlySet<string>>(new Set());
   const [command, setCommand] = useState<C3ContextValue["command"]>({ open: false, mode: "root" });
@@ -97,6 +100,7 @@ export function C3Provider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time sync from browser storage after hydration
     setThemeState(prefs.theme);
     setLastExportAt(prefs.lastExportAt);
+    setRailCollapsedState(prefs.railCollapsed === true);
     if (demoRequestedByUrl() || readDemoSession()) startDemo();
     else setRepo(new Repository(createLocalDocumentStore()));
   }, [startDemo]);
@@ -165,6 +169,14 @@ export function C3Provider({ children }: { children: ReactNode }) {
         setLastExportAt(at);
         writePrefs({ ...readPrefs(), lastExportAt: at });
       },
+      railCollapsed,
+      setRailCollapsed: (collapsed) => {
+        setRailCollapsedState(collapsed);
+        // The data attribute drives the layout (also set before hydration by themeBootScript).
+        if (collapsed) document.documentElement.dataset.rail = "collapsed";
+        else delete document.documentElement.dataset.rail;
+        if (!isDemo) writePrefs({ ...readPrefs(), railCollapsed: collapsed || undefined });
+      },
       announce,
       message,
       celebrating,
@@ -182,7 +194,7 @@ export function C3Provider({ children }: { children: ReactNode }) {
       openCommand: (mode = "root", opportunityId) => setCommand({ open: true, mode, opportunityId }),
       closeCommand: () => setCommand((c) => ({ ...c, open: false })),
     }),
-    [repo, state, isDemo, startDemo, theme, lastExportAt, announce, message, celebrating, command],
+    [repo, state, isDemo, startDemo, theme, lastExportAt, railCollapsed, announce, message, celebrating, command],
   );
 
   return <C3Context.Provider value={value}>{children}</C3Context.Provider>;

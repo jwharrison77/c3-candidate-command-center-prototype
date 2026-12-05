@@ -30,7 +30,7 @@ test("Hide comp removes every comp value from the DOM", async ({ page }) => {
   const seed = buildSeed();
   await page.goto("/?demo=1");
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
-  await expect(page.getByRole("switch", { name: "Hide comp" })).toBeChecked(); // on by default in demo
+  await expect(page.getByRole("switch", { name: "Hide Comp" })).toBeChecked(); // on by default in demo
   await expectNoComp(page, "Today");
 
   await page.getByRole("link", { name: "Pipeline" }).first().click();
@@ -62,8 +62,8 @@ test("Shift+H toggles comp visibility", async ({ page }) => {
   await expect(driftglass).toContainText("Hidden");
   await page.locator("main h1").click(); // focus out of any field
   await page.keyboard.press("Shift+H");
-  await expect(driftglass).toContainText("$212,000–$238,000/yr");
-  await expect(page.getByRole("switch", { name: "Hide comp" })).not.toBeChecked();
+  await expect(driftglass).toContainText("$212,000 to $238,000/yr");
+  await expect(page.getByRole("switch", { name: "Hide Comp" })).not.toBeChecked();
   await page.keyboard.press("Shift+H");
   await expect(driftglass).not.toContainText("$212,000");
   await expect(driftglass).toContainText("Hidden");

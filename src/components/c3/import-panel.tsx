@@ -51,7 +51,7 @@ export function ImportPanel() {
   return (
     <div className="grid min-w-0 gap-2">
       <label htmlFor={inputId} className="text-sm font-medium">
-        Backup file (.json)
+        Backup File (.json)
       </label>
       <input
         ref={fileRef}
@@ -115,7 +115,7 @@ export function ImportPanel() {
               }}
             >
               <Upload aria-hidden="true" />
-              Replace data
+              Replace Data
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

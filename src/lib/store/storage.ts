@@ -69,6 +69,8 @@ export interface Prefs {
   theme: ThemePreference;
   /** ISO timestamp of the last JSON export, for the backup reminder. */
   lastExportAt?: string;
+  /** Desktop navigation rail shows icons only. */
+  railCollapsed?: boolean;
 }
 
 const DEFAULT_PREFS: Prefs = { theme: "system" };
@@ -84,6 +86,7 @@ export function readPrefs(): Prefs {
           ? parsed.theme
           : "system",
       lastExportAt: typeof parsed.lastExportAt === "string" ? parsed.lastExportAt : undefined,
+      railCollapsed: parsed.railCollapsed === true ? true : undefined,
     };
   } catch {
     return { ...DEFAULT_PREFS };
@@ -120,9 +123,10 @@ export function onExternalDocumentChange(callback: () => void): () => void {
 }
 
 /**
- * Inline script run before hydration so the saved theme applies without a
+ * Inline script run before hydration so the saved theme (and a collapsed
+ * navigation rail) applies without a
  * flash. Lives here so the "only storage.ts touches storage" rule holds.
  */
 export const themeBootScript = `(function(){try{var p=JSON.parse(localStorage.getItem(${JSON.stringify(
   STORAGE_KEYS.prefs,
-)})||"{}");var t=p.theme;var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light";}catch(e){}})();`;
+)})||"{}");var t=p.theme;var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light";if(p.railCollapsed===true)document.documentElement.dataset.rail="collapsed";}catch(e){}})();`;

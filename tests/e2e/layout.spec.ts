@@ -36,3 +36,38 @@ for (const [label, width, scale] of [["320px", 320, 1], ["200% zoom", 640, 2]] a
     });
   });
 }
+
+test("desktop rail collapses to icons, remembers it, and keeps names for assistive tech", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/pipeline/");
+  const rail = page.locator("#app-rail");
+  const before = (await rail.boundingBox())!.width;
+  await page.getByRole("button", { name: "Collapse Sidebar" }).click();
+  await expect(page.getByRole("button", { name: "Expand Sidebar" })).toBeFocused();
+  await expect(page.locator("#app-live-region")).toHaveText("Sidebar collapsed");
+  await expect.poll(async () => (await rail.boundingBox())!.width).toBeLessThan(before / 2);
+  // Links keep their accessible names and current-page state.
+  const nav = rail.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: "Pipeline" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Settings" })).toHaveAttribute("title", "Settings");
+  // The board gains the width.
+  const col = page.locator('section[data-stage-id="applied"]');
+  const widthCollapsed = (await col.boundingBox())!.width;
+
+  // Persisted across reloads without a flash of the expanded rail.
+  await page.reload();
+  await expect.poll(async () => (await rail.boundingBox())!.width).toBeLessThan(before / 2);
+  await expect(page.locator("html")).toHaveAttribute("data-rail", "collapsed");
+
+  await page.getByRole("button", { name: "Expand Sidebar" }).click();
+  await expect.poll(async () => (await rail.boundingBox())!.width).toBe(before);
+  expect((await col.boundingBox())!.width).toBeLessThan(widthCollapsed);
+});
+
+test("collapsing the rail in demo mode does not write to storage", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?demo=1");
+  await page.getByRole("button", { name: "Collapse Sidebar" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-rail", "collapsed");
+  expect(await page.evaluate(() => localStorage.getItem("c3.prefs.v1"))).toBeNull();
+});

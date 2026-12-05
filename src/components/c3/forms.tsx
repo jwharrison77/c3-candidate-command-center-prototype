@@ -127,14 +127,14 @@ export function NewOpportunityForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-3" aria-label="New opportunity">
+    <form onSubmit={submit} noValidate className="grid gap-3" aria-label="New Opportunity">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Company" required error={errors.company}>
           {(p) => (
             <TextInput {...p} data-field="company" autoFocus autoComplete="off" value={company} onChange={(e) => setCompany(e.target.value)} />
           )}
         </Field>
-        <Field label="Role title" required error={errors.roleTitle}>
+        <Field label="Role Title" required error={errors.roleTitle}>
           {(p) => (
             <TextInput {...p} data-field="roleTitle" autoComplete="off" value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} />
           )}
@@ -147,10 +147,10 @@ export function NewOpportunityForm({
           )}
         </Field>
         {stageId === STAGE_IDS.closed ? (
-          <Field label="Closed reason" required error={errors.closedReason}>
+          <Field label="Closed Reason" required error={errors.closedReason}>
             {(p) => (
               <NativeSelect {...p} data-field="closedReason" value={closedReason} onChange={(e) => setClosedReason(e.target.value as ClosedReason)}>
-                <option value="">Choose a reason</option>
+                <option value="">Choose a Reason</option>
                 {CLOSED_REASONS.map((r) => (
                   <option key={r}>{r}</option>
                 ))}
@@ -171,15 +171,15 @@ export function NewOpportunityForm({
       <details className="rounded-md border p-3 [&_summary]:cursor-pointer">
         <summary className="text-sm font-medium">More details (optional)</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <Field label="Ball in court">
+          <Field label="Ball in Court">
             {(p) => (
               <NativeSelect {...p} value={ballInCourt} onChange={(e) => setBall(e.target.value as BallInCourt)}>
-                <option value="me">Your move</option>
-                <option value="them">Waiting on them</option>
+                <option value="me">Your Move</option>
+                <option value="them">Waiting on Them</option>
               </NativeSelect>
             )}
           </Field>
-          <Field label="Work mode">
+          <Field label="Work Mode">
             {(p) => (
               <NativeSelect {...p} value={workMode} onChange={(e) => setWorkMode(e.target.value as WorkMode | "")}>
                 <option value="">Not set</option>
@@ -195,15 +195,15 @@ export function NewOpportunityForm({
           <Field label="Job URL">
             {(p) => <TextInput {...p} type="url" inputMode="url" value={jobUrl} onChange={(e) => setJobUrl(e.target.value)} />}
           </Field>
-          <Field label="Next action">
+          <Field label="Next Action">
             {(p) => <TextInput {...p} value={nextAction} onChange={(e) => setNextAction(e.target.value)} />}
           </Field>
-          <Field label="Next action due">
+          <Field label="Next Action Due">
             {(p) => <TextInput {...p} type="date" value={nextActionDue} onChange={(e) => setNextActionDue(e.target.value)} />}
           </Field>
         </div>
       </details>
-      <FormActions submitLabel="Add opportunity" onCancel={onCancel} />
+      <FormActions submitLabel="Add Opportunity" onCancel={onCancel} />
     </form>
   );
 }
@@ -262,7 +262,7 @@ export function EventForm({
   return (
     <form onSubmit={submit} noValidate className="grid gap-3" aria-label={`Log event for ${opportunity.company}`}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Event type" required>
+        <Field label="Event Type" required>
           {(p) => (
             <NativeSelect {...p} autoFocus value={type} onChange={(e) => changeType(e.target.value as EventType)}>
               {EVENT_TYPES.map((t) => (
@@ -290,7 +290,7 @@ export function EventForm({
             </NativeSelect>
           )}
         </Field>
-        <Field label="Ball in court after this" hint="Set automatically from the event type. Change it if needed.">
+        <Field label="Ball in Court After This" hint="Set automatically from the event type. Change it if needed.">
           {(p) => (
             <NativeSelect
               {...p}
@@ -301,13 +301,13 @@ export function EventForm({
               }}
             >
               <option value="">No change</option>
-              <option value="me">Your move</option>
-              <option value="them">Waiting on them</option>
+              <option value="me">Your Move</option>
+              <option value="them">Waiting on Them</option>
             </NativeSelect>
           )}
         </Field>
       </div>
-      <FormActions submitLabel="Log event" onCancel={onCancel} />
+      <FormActions submitLabel="Log Event" onCancel={onCancel} />
     </form>
   );
 }
@@ -388,7 +388,7 @@ export function InterviewForm({
             </NativeSelect>
           )}
         </Field>
-        <Field label="Length in minutes" error={errors.duration}>
+        <Field label="Length in Minutes" error={errors.duration}>
           {(p) => (
             <TextInput {...p} data-field="duration" type="number" min={5} step={5} inputMode="numeric" value={duration} onChange={(e) => setDuration(e.target.value)} />
           )}
@@ -408,11 +408,11 @@ export function InterviewForm({
         <Field label="Interviewers" hint="Separate names with commas." className="sm:col-span-2">
           {(p) => <TextInput {...p} value={interviewers} onChange={(e) => setInterviewers(e.target.value)} />}
         </Field>
-        <Field label="Prep notes" className="sm:col-span-2">
+        <Field label="Prep Notes" className="sm:col-span-2">
           {(p) => <TextArea {...p} value={prepNotes} onChange={(e) => setPrepNotes(e.target.value)} />}
         </Field>
       </div>
-      <FormActions submitLabel="Schedule interview" onCancel={onCancel} />
+      <FormActions submitLabel="Schedule Interview" onCancel={onCancel} />
     </form>
   );
 }

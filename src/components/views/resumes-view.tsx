@@ -55,7 +55,7 @@ function ResumeForm({ resume, onDone }: { resume?: ResumeVersion; onDone: () => 
       <Field label="Focus" hint="What this version emphasizes.">
         {(p) => <TextInput {...p} value={focus} onChange={(e) => setFocus(e.target.value)} />}
       </Field>
-      <Field label="File link" hint="Optional link to the file, for example in your cloud drive.">
+      <Field label="File Link" hint="Optional link to the file, for example in your cloud drive.">
         {(p) => <TextInput {...p} type="url" value={fileUrl} onChange={(e) => setFileUrl(e.target.value)} />}
       </Field>
       <Field label="Created" required error={errors.createdDate}>
@@ -66,7 +66,7 @@ function ResumeForm({ resume, onDone }: { resume?: ResumeVersion; onDone: () => 
           Cancel
         </Button>
         <Button type="submit" size="lg">
-          {resume ? "Save resume" : "Add resume"}
+          {resume ? "Save Resume" : "Add Resume"}
         </Button>
       </div>
     </form>
@@ -86,7 +86,7 @@ function ResumeDialog({ resume }: { resume?: ResumeVersion }) {
         ) : (
           <Button size="lg">
             <Plus aria-hidden="true" />
-            Add resume version
+            Add Resume Version
           </Button>
         )}
       </DialogTrigger>
@@ -122,26 +122,26 @@ export function ResumesView() {
           {doc.resumeVersions.map((r) => {
             const s = resumeStats(doc, r.id);
             return (
-              <li key={r.id} className="grid content-start gap-3 rounded-xl border bg-card p-4">
+              <li key={r.id} className="grid content-start gap-3 rounded-lg border bg-card p-4">
                 <div className="flex items-start gap-2">
                   <FileText aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
                   <div className="min-w-0">
                     <h2 className="font-semibold">{r.name}</h2>
                     {r.focus ? <p className="text-sm text-muted-foreground">{r.focus}</p> : null}
-                    <p className="text-xs text-muted-foreground">Created {formatDate(parseDue(r.createdDate.slice(0, 10)))}</p>
+                    <p className="text-sm text-muted-foreground">Created {formatDate(parseDue(r.createdDate.slice(0, 10)))}</p>
                   </div>
                 </div>
                 <dl className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-lg bg-surface p-2">
-                    <dt className="text-xs text-muted-foreground">Used</dt>
+                    <dt className="text-sm text-muted-foreground">Used</dt>
                     <dd className="text-lg font-semibold tabular-nums">{s.used}</dd>
                   </div>
                   <div className="rounded-lg bg-surface p-2">
-                    <dt className="text-xs text-muted-foreground">Reached screening</dt>
+                    <dt className="text-sm text-muted-foreground">Reached Screening</dt>
                     <dd className="text-lg font-semibold tabular-nums">{s.reached}</dd>
                   </div>
                   <div className="rounded-lg bg-surface p-2">
-                    <dt className="text-xs text-muted-foreground">Response rate</dt>
+                    <dt className="text-sm text-muted-foreground">Response Rate</dt>
                     <dd className="text-lg font-semibold tabular-nums">{s.rate === null ? "n/a" : `${s.rate}%`}</dd>
                   </div>
                 </dl>
@@ -172,7 +172,7 @@ export function ResumesView() {
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel>Keep it</AlertDialogCancel>
+                        <AlertDialogCancel>Keep It</AlertDialogCancel>
                         <AlertDialogAction onClick={() => guard((x) => x.deleteResume(r.id), () => `Deleted ${r.name}`)}>
                           Delete
                         </AlertDialogAction>

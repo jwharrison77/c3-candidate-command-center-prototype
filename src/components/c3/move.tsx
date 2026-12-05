@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { ArrowRightLeft, Check } from "lucide-react";
+import { ArrowRightLeft, Check, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -121,10 +121,10 @@ function CloseReasonDialog({
               Pick a reason so your pipeline history stays useful. Choose Rejected instead if they turned you down.
             </DialogDescription>
           </DialogHeader>
-          <Field label="Closed reason" required error={error}>
+          <Field label="Closed Reason" required error={error}>
             {(p) => (
               <NativeSelect {...p} autoFocus value={reason} onChange={(e) => setReason(e.target.value as ClosedReason)}>
-                <option value="">Choose a reason</option>
+                <option value="">Choose a Reason</option>
                 {CLOSED_REASONS.map((r) => (
                   <option key={r}>{r}</option>
                 ))}
@@ -136,7 +136,7 @@ function CloseReasonDialog({
               Cancel
             </Button>
             <Button type="submit" size="lg">
-              Close opportunity
+              Close Opportunity
             </Button>
           </DialogFooter>
         </form>
@@ -150,10 +150,13 @@ export function MoveToMenu({
   opportunity,
   onMove,
   size = "sm",
+  compact = false,
 }: {
   opportunity: Opportunity;
   onMove: (opp: Opportunity, stageId: string) => void;
   size?: "sm" | "default" | "lg";
+  /** Icon-only trigger for dense layouts such as board cards. */
+  compact?: boolean;
 }) {
   const doc = useDoc();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -162,28 +165,46 @@ export function MoveToMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button ref={triggerRef} variant="outline" size={size} className="min-h-7">
-          <ArrowRightLeft aria-hidden="true" />
-          <span>Move to</span>
-          <span className="sr-only"> another stage: {opportunity.company}</span>
-        </Button>
+        {compact ? (
+          <Button
+            ref={triggerRef}
+            variant="ghost"
+            size="icon"
+            className="shrink-0 text-muted-foreground"
+            aria-label={`Move ${opportunity.company} to another stage`}
+          >
+            <MoreHorizontal aria-hidden="true" />
+          </Button>
+        ) : (
+          <Button ref={triggerRef} variant="outline" size={size}>
+            <ArrowRightLeft aria-hidden="true" />
+            <span>Move To</span>
+            <span className="sr-only"> another stage: {opportunity.company}</span>
+          </Button>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-60"
+        className="w-64"
         onCloseAutoFocus={(e) => {
           // After a move the card re-mounts in its new column and the board
           // focuses the new trigger; don't send focus to the detached old one.
           if (!triggerRef.current?.isConnected) e.preventDefault();
         }}
       >
+        {compact ? (
+          <>
+            <DropdownMenuLabel className="font-semibold">Move To</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         {STAGE_GROUPS.map((g, gi) => {
           const groupStages = stages.filter((s) => s.group === g && !s.hidden);
           if (!groupStages.length) return null;
           return (
             <DropdownMenuGroup key={g}>
               {gi > 0 ? <DropdownMenuSeparator /> : null}
-              <DropdownMenuLabel className="text-xs text-muted-foreground">{GROUP_LABELS[g]}</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-sm text-muted-foreground">{GROUP_LABELS[g]}</DropdownMenuLabel>
               {groupStages.map((s) => {
                 const current = s.id === opportunity.stageId;
                 return (
@@ -192,7 +213,6 @@ export function MoveToMenu({
                     disabled={current}
                     textValue={s.name}
                     onSelect={() => onMove(opportunity, s.id)}
-                    className="min-h-8"
                   >
                     {current ? <Check aria-hidden="true" /> : <span aria-hidden="true" className="size-4" />}
                     {s.name}

@@ -12,7 +12,7 @@ test("empty states render with no data", async ({ page }) => {
   await expect(page.getByText("Nothing is waiting on you. Nice.")).toBeVisible();
   await expect(page.getByText(/Nobody has gone quiet/)).toBeVisible();
   await expect(page.getByText(/No activity logged this week/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add your first opportunity" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Your First Opportunity" })).toBeVisible();
 });
 
 function doc(): C3Document {
@@ -52,7 +52,7 @@ test("Your move, Going quiet (respecting staleAfterDays) and this week's intervi
 
   const quiet = page.locator("#going-quiet");
   await expect(quiet).toContainText("Sixdayco");
-  await expect(quiet).toContainText("6 days quiet");
+  await expect(quiet).toContainText("6 Days Quiet");
   await expect(quiet).not.toContainText("Freshco");
 
   const week = page.locator("#interviews-week");
@@ -62,7 +62,7 @@ test("Your move, Going quiet (respecting staleAfterDays) and this week's intervi
 
   // Raise the threshold to 7 days: Sixdayco is no longer going quiet.
   await page.goto("/settings/");
-  await page.getByLabel("Going quiet after (days)").fill("7");
+  await page.getByLabel("Going Quiet After (Days)").fill("7");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.goto("/");
   await expect(page.locator("#going-quiet")).not.toContainText("Sixdayco");
@@ -85,6 +85,6 @@ test("metric tiles and Signals summarise the pipeline", async ({ page }) => {
   await expect(items.first()).toContainText("Overdueco: Reply to recruiter.");
   await expect(signals).toContainText("Interview in");
   await expect(signals).toContainText("No AI, and nothing leaves this browser.");
-  await signals.getByRole("link", { name: "Review your move" }).click();
+  await signals.getByRole("link", { name: "Review Your Move" }).click();
   await expect(page).toHaveURL(/#your-move$/);
 });

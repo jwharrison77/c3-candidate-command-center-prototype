@@ -60,7 +60,7 @@ function InterviewItem({ iv }: { iv: Interview }) {
         ) : null}
         {iv.prepNotes ? (
           <>
-            <dt className="text-muted-foreground">Prep notes</dt>
+            <dt className="text-muted-foreground">Prep Notes</dt>
             <dd className="whitespace-pre-wrap">{iv.prepNotes}</dd>
           </>
         ) : null}
@@ -110,7 +110,7 @@ export function InterviewsView() {
           <p className="text-sm text-muted-foreground">Times shown in your time zone ({zone}).</p>
         </div>
         <Button size="lg" onClick={() => openCommand("schedule-interview")} disabled={!doc.opportunities.length}>
-          Schedule interview
+          Schedule Interview
         </Button>
       </div>
 
@@ -132,7 +132,7 @@ export function InterviewsView() {
         <CollapsibleTrigger asChild>
           <Button variant="ghost" size="lg" className="group w-fit">
             <ChevronDown aria-hidden="true" className="motion-safe:transition-transform group-data-[state=open]:rotate-180" />
-            Past interviews ({past.length})
+            Past Interviews ({past.length})
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent>

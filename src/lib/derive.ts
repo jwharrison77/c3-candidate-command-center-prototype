@@ -96,7 +96,7 @@ export function isStale(doc: C3Document, opp: Opportunity, now: Date): boolean {
 }
 
 export function quietLabel(days: number): string {
-  return `${days} ${days === 1 ? "day" : "days"} quiet`;
+  return `${days} ${days === 1 ? "Day" : "Days"} Quiet`;
 }
 
 // ---------------------------------------------------------------------------
@@ -307,7 +307,7 @@ export function computeSignals(doc: C3Document, now: Date, limit = 3, today = co
       title: overdue.length === 1 ? "A next step is overdue" : `${overdue.length} next steps are overdue`,
       detail: `${first.company}: ${first.nextAction ?? "decide on a next step"}${overdue.length > 1 ? `, and ${plural(overdue.length - 1, "more")}` : ""}.`,
       href: "#your-move",
-      linkLabel: "Review your move",
+      linkLabel: "Review Your Move",
     });
   }
 
@@ -322,7 +322,7 @@ export function computeSignals(doc: C3Document, now: Date, limit = 3, today = co
       title: `Interview ${relativeTime(start)}${o ? ` with ${o.company}` : ""}`,
       detail: `${round ? `${round.name}, ` : ""}${formatDateTimeWithZone(start)}. A good moment to review notes and contacts.`,
       href: o ? `/opportunity/?id=${o.id}` : "/interviews/",
-      linkLabel: o ? `Open ${o.company}` : "Open interviews",
+      linkLabel: o ? `Open ${o.company}` : "Open Interviews",
     });
   }
 
@@ -346,7 +346,7 @@ export function computeSignals(doc: C3Document, now: Date, limit = 3, today = co
       title: today.goingQuiet.length === 1 ? "An application is going quiet" : `${today.goingQuiet.length} applications are going quiet`,
       detail: `Longest wait: ${top.company}, ${plural(daysQuiet(doc, top, now), "day")} without a reply. A short follow-up often restarts things.`,
       href: "#going-quiet",
-      linkLabel: "See who's going quiet",
+      linkLabel: "See Who's Going Quiet",
     });
   }
 
@@ -362,7 +362,7 @@ export function computeSignals(doc: C3Document, now: Date, limit = 3, today = co
       title: `"${best.name}" is your strongest resume`,
       detail: `${best.rate}% of the ${best.used} applications that used it reached a recruiter screen or further.`,
       href: "/resumes/",
-      linkLabel: "Compare resumes",
+      linkLabel: "Compare Resumes",
     });
   }
 
@@ -377,7 +377,7 @@ export function computeSignals(doc: C3Document, now: Date, limit = 3, today = co
         ? `Only ${plural(activeCount, "application")} in progress, with ${plural(prospects, "role")} waiting in Prospecting.`
         : `Only ${plural(activeCount, "application")} in progress. Adding a few leads keeps momentum up.`,
       href: "/pipeline/",
-      linkLabel: "Open the pipeline",
+      linkLabel: "Open the Pipeline",
     });
   }
 
@@ -410,7 +410,7 @@ export function compSummary(comp: CompPackage | undefined): string | null {
   const { baseMin, baseMax } = comp;
   let base: string | null = null;
   if (baseMin !== undefined && baseMax !== undefined && baseMin !== baseMax) {
-    base = `${formatMoney(baseMin)}–${formatMoney(baseMax)}`;
+    base = `${formatMoney(baseMin)} to ${formatMoney(baseMax)}`;
   } else if (baseMin !== undefined || baseMax !== undefined) {
     base = formatMoney((baseMin ?? baseMax) as number);
   }

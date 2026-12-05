@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Collapsed desktop navigation rail; set on <html> before hydration. */
+@custom-variant rail-collapsed (&:where([data-rail="collapsed"] *));
 
 /*
  * Colour tokens. The palette borrows from a reimagined enterprise HCM look
@@ -85,7 +87,7 @@
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.5rem; /* 8px cards and inputs (design system) */
   /* Canvas page, white cards, Midnight text. */
   --background: #f3f5f8;
   --surface: #e8ecf2;
