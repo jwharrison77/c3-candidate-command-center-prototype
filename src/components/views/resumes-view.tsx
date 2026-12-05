@@ -109,7 +109,7 @@ export function ResumesView() {
     <div className="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Resumes</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Resumes</h1>
           <p className="text-sm text-muted-foreground">
             Response rate counts opportunities that reached Recruiter Screening or later.
           </p>

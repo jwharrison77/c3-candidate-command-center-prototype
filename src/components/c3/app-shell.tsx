@@ -47,19 +47,24 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
               href={href}
               aria-current={current ? "page" : undefined}
               className={cn(
-                "flex items-center rounded-md text-sm font-medium",
+                "flex items-center text-sm font-medium",
                 variant === "side"
-                  ? "min-h-9 gap-2.5 px-3 hover:bg-muted"
-                  : "min-h-14 flex-col justify-center gap-0.5 px-1 text-xs",
-                current
-                  ? variant === "side"
-                    ? "bg-muted text-foreground"
-                    : "text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "relative min-h-10 gap-3 rounded-lg px-3"
+                  : "min-h-14 flex-col justify-center gap-0.5 rounded-md px-1 text-xs",
+                variant === "side"
+                  ? current
+                    ? "bg-rail-active text-rail-fg before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-rail-accent"
+                    : "text-rail-muted hover:bg-rail-active hover:text-rail-fg"
+                  : current
+                    ? "text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Icon aria-hidden="true" className={cn("size-4", variant === "bottom" && "size-5")} />
-              <span className={cn(current && variant === "bottom" && "underline underline-offset-4")}>{label}</span>
+              <Icon
+                aria-hidden="true"
+                className={cn("size-4", variant === "bottom" && "size-5", variant === "bottom" && current && "text-primary")}
+              />
+              <span className={cn(current && variant === "bottom" && "font-semibold underline underline-offset-4")}>{label}</span>
             </Link>
           </li>
         );
@@ -131,7 +136,7 @@ function StatusRegion() {
       aria-live="polite"
       aria-atomic="true"
       className={cn(
-        "pointer-events-none fixed inset-x-0 bottom-20 z-50 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground shadow-lg md:bottom-6",
+        "pointer-events-none fixed inset-x-0 bottom-20 z-50 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-lg bg-rail px-4 py-2 text-sm text-rail-fg shadow-lg md:bottom-6",
         !visible && "sr-only",
       )}
     >
@@ -180,30 +185,34 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 border-r bg-surface p-4 md:flex">
-        <div className="grid gap-1">
-          <Wordmark />
-          <p className="pl-11 text-xs text-muted-foreground">Your job search, cubed.</p>
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-8 bg-rail px-4 py-5 text-rail-fg md:flex [&_:focus-visible]:outline-rail-accent">
+        <div className="grid gap-1.5">
+          <Wordmark onRail />
+          <p className="pl-[2.875rem] text-xs text-rail-muted">Your job search, cubed.</p>
         </div>
         <nav aria-label="Main">
           <NavLinks variant="side" />
         </nav>
-        <p className="mt-auto text-xs text-muted-foreground">
-          Shortcuts: <kbd className="font-mono">N</kbd> quick add, <kbd className="font-mono">Ctrl/⌘ K</kbd> search,{" "}
-          <kbd className="font-mono">Shift H</kbd> hide comp.
-        </p>
+        <div className="mt-auto grid gap-3 text-xs text-rail-muted">
+          <p>
+            Shortcuts: <kbd className="font-mono text-rail-fg">N</kbd> quick add,{" "}
+            <kbd className="font-mono text-rail-fg">Ctrl/⌘ K</kbd> search, <kbd className="font-mono text-rail-fg">Shift H</kbd>{" "}
+            hide comp.
+          </p>
+          <p className="border-t border-white/15 pt-3">Design inspired by ADP. Not affiliated with ADP.</p>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2">
+        <header className="sticky top-0 z-40 border-b bg-card/95 shadow-xs backdrop-blur supports-[backdrop-filter]:bg-card/85">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 md:px-6">
             <Wordmark compact className="md:hidden" />
             <Button
               variant="outline"
               size="lg"
               onClick={() => openCommand()}
               aria-keyshortcuts="N Control+K Meta+K"
-              className="min-w-0 flex-1 justify-start text-muted-foreground sm:max-w-sm"
+              className="min-w-0 flex-1 justify-start rounded-full bg-background text-muted-foreground sm:max-w-md"
             >
               <Search aria-hidden="true" />
               <span className="truncate">Quick add or search</span>
@@ -224,7 +233,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <DemoBanner />
         </header>
 
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 pt-6 pb-24 outline-none md:px-6 md:pb-10">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 pt-6 pb-24 outline-none md:px-8 md:pt-8 md:pb-12">
           {state === null ? (
             <p className="text-sm text-muted-foreground" role="status">
               Loading your job search…
@@ -237,7 +246,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t bg-background md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t bg-card md:hidden">
         <NavLinks variant="bottom" />
       </nav>
 

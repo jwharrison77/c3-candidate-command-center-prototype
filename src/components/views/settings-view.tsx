@@ -60,7 +60,7 @@ export function SettingsView() {
 
   return (
     <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
-      <h1 className="text-2xl font-semibold">Settings</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
 
       <Card id="general" title="General">
         <SwitchRow

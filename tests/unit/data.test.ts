@@ -3,7 +3,16 @@ import { buildSeed } from "@/lib/seed";
 import { parseDocumentJson, STAGE_IDS } from "@/lib/schema";
 import { Repository } from "@/lib/store/repository";
 import { createMemoryDocumentStore } from "@/lib/store/storage";
-import { computeToday, compSummary, defaultBallForEvent, isStale, resumeStats } from "@/lib/derive";
+import {
+  computeMetrics,
+  computeSignals,
+  computeToday,
+  compSummary,
+  defaultBallForEvent,
+  isStale,
+  resumeStats,
+} from "@/lib/derive";
+import { createEmptyDocument } from "@/lib/store/repository";
 
 const now = new Date("2026-12-04T12:00:00-05:00");
 
@@ -103,5 +112,34 @@ describe("derived", () => {
     const stats = resumeStats(seed, seed.resumeVersions[0].id);
     expect(stats.used).toBeGreaterThan(0);
     expect(stats.reached).toBeLessThanOrEqual(stats.used);
+  });
+});
+
+describe("metrics and signals", () => {
+  it("summarises the seed pipeline", () => {
+    const seed = buildSeed(now);
+    const m = computeMetrics(seed, now);
+    const t = computeToday(seed, now);
+    expect(m.yourMove).toBe(t.yourMove.length);
+    expect(m.interviewsThisWeek).toBe(t.interviewsThisWeek.length);
+    expect(m.applied).toBeGreaterThan(0);
+    expect(m.responded).toBeLessThanOrEqual(m.applied);
+    expect(m.responseRate).toBe(Math.round((m.responded / m.applied) * 100));
+    expect(m.nextInterview).toBeDefined();
+  });
+
+  it("ranks overdue work first and caps the list", () => {
+    const seed = buildSeed(now);
+    const signals = computeSignals(seed, now);
+    expect(signals.length).toBeLessThanOrEqual(3);
+    expect(signals[0]).toMatchObject({ id: "overdue", tone: "risk", href: "#your-move" });
+    expect(new Set(signals.map((s) => s.id)).size).toBe(signals.length);
+    expect(computeSignals(seed, now, 10).length).toBeGreaterThan(3);
+  });
+
+  it("is quiet for an empty workspace", () => {
+    const empty = createEmptyDocument();
+    expect(computeSignals(empty, now)).toEqual([]);
+    expect(computeMetrics(empty, now)).toMatchObject({ active: 0, applied: 0, responseRate: null, overdue: 0 });
   });
 });

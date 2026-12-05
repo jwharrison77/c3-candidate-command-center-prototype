@@ -13,7 +13,7 @@ export function RecoveryScreen({ raw, error }: { raw: string; error: string }) {
   return (
     <div className="mx-auto grid max-w-2xl gap-6">
       <div className="grid gap-2">
-        <h1 className="flex items-center gap-2 text-2xl font-semibold">
+        <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
           <AlertTriangle aria-hidden="true" className="size-6" />
           Your saved data couldn&apos;t be read
         </h1>

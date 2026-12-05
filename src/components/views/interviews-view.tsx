@@ -106,7 +106,7 @@ export function InterviewsView() {
     <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Interviews</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Interviews</h1>
           <p className="text-sm text-muted-foreground">Times shown in your time zone ({zone}).</p>
         </div>
         <Button size="lg" onClick={() => openCommand("schedule-interview")} disabled={!doc.opportunities.length}>

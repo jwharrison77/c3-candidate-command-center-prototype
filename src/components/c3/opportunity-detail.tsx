@@ -129,7 +129,7 @@ export function OpportunityDetail({
         {TitleSlot ? (
           <TitleSlot className="text-xl font-semibold leading-tight">{title}</TitleSlot>
         ) : (
-          <H className="text-2xl font-semibold leading-tight">{title}</H>
+          <H className="text-3xl font-semibold leading-tight tracking-tight">{title}</H>
         )}
         <div className="flex flex-wrap gap-1.5">
           {stage ? <StageBadge name={stage.name} group={stage.group} /> : null}

@@ -34,7 +34,7 @@ export function PipelineView() {
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Pipeline</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Pipeline</h1>
           <p className="text-sm text-muted-foreground">Drag cards between stages, or use Move to on any card.</p>
         </div>
         <Button size="lg" onClick={() => openCommand("new-opportunity")}>

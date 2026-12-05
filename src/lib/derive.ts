@@ -231,6 +231,160 @@ export function resumeStats(doc: C3Document, resumeId: string) {
 }
 
 // ---------------------------------------------------------------------------
+// Metrics and signals (Today). Plain rules over the person's own data: no AI,
+// nothing leaves the browser.
+// ---------------------------------------------------------------------------
+
+/** Sent an application: logged an "applied" event, or the stage is Active or later. */
+export function hasApplied(doc: C3Document, opp: Opportunity): boolean {
+  const g = stageGroupOf(doc, opp);
+  if (g === "placed") return true;
+  if (g === "active" && opp.stageId !== STAGE_IDS.contacted) return true;
+  return doc.events.some((e) => e.opportunityId === opp.id && e.type === "applied");
+}
+
+export interface TodayMetrics {
+  active: number;
+  addedThisWeek: number;
+  interviewsThisWeek: number;
+  nextInterview?: { interview: Interview; opportunity?: Opportunity };
+  applied: number;
+  responded: number;
+  responseRate: number | null;
+  yourMove: number;
+  overdue: number;
+}
+
+export function computeMetrics(doc: C3Document, now: Date, today = computeToday(doc, now)): TodayMetrics {
+  const open = doc.opportunities.filter((o) => isOpen(doc, o) && !o.onHold);
+  const weekAgo = addDays(now, -7).getTime();
+  const applied = doc.opportunities.filter((o) => hasApplied(doc, o));
+  const responded = applied.filter((o) => reachedScreening(doc, o)).length;
+  const next = upcomingInterviews(doc, now)[0];
+  return {
+    active: open.length,
+    addedThisWeek: doc.opportunities.filter((o) => Date.parse(o.createdAt) >= weekAgo).length,
+    interviewsThisWeek: today.interviewsThisWeek.length,
+    nextInterview: next
+      ? { interview: next, opportunity: doc.opportunities.find((o) => o.id === next.opportunityId) }
+      : undefined,
+    applied: applied.length,
+    responded,
+    responseRate: applied.length ? Math.round((responded / applied.length) * 100) : null,
+    yourMove: today.yourMove.length,
+    overdue: today.yourMove.filter((o) => isOverdue(o, now)).length,
+  };
+}
+
+export type SignalTone = "risk" | "attention" | "opportunity";
+
+export interface Signal {
+  id: string;
+  tone: SignalTone;
+  title: string;
+  detail: string;
+  /** In-page anchor or app route. */
+  href: string;
+  linkLabel: string;
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The few things most worth the person's attention, highest priority first.
+ * Each rule is deliberately simple so the reason is obvious from the text.
+ */
+export function computeSignals(doc: C3Document, now: Date, limit = 3, today = computeToday(doc, now)): Signal[] {
+  const out: Signal[] = [];
+  const oppById = (id: string) => doc.opportunities.find((o) => o.id === id);
+
+  const overdue = today.yourMove.filter((o) => isOverdue(o, now));
+  if (overdue.length) {
+    const first = overdue[0];
+    out.push({
+      id: "overdue",
+      tone: "risk",
+      title: overdue.length === 1 ? "A next step is overdue" : `${overdue.length} next steps are overdue`,
+      detail: `${first.company}: ${first.nextAction ?? "decide on a next step"}${overdue.length > 1 ? `, and ${plural(overdue.length - 1, "more")}` : ""}.`,
+      href: "#your-move",
+      linkLabel: "Review your move",
+    });
+  }
+
+  const soon = today.interviewsThisWeek.find((i) => Date.parse(i.start) >= now.getTime());
+  if (soon) {
+    const o = oppById(soon.opportunityId);
+    const round = o?.interviewRounds.find((r) => r.id === soon.roundId);
+    const start = new Date(soon.start);
+    out.push({
+      id: "interview",
+      tone: "opportunity",
+      title: `Interview ${relativeTime(start)}${o ? ` with ${o.company}` : ""}`,
+      detail: `${round ? `${round.name}, ` : ""}${formatDateTimeWithZone(start)}. A good moment to review notes and contacts.`,
+      href: o ? `/opportunity/?id=${o.id}` : "/interviews/",
+      linkLabel: o ? `Open ${o.company}` : "Open interviews",
+    });
+  }
+
+  const offers = doc.opportunities.filter((o) => o.stageId === STAGE_IDS.offer);
+  if (offers.length) {
+    out.push({
+      id: "offer",
+      tone: "opportunity",
+      title: offers.length === 1 ? `Offer in hand from ${offers[0].company}` : `${offers.length} offers in hand`,
+      detail: "Compare the packages and plan your response before the deadline.",
+      href: `/opportunity/?id=${offers[0].id}`,
+      linkLabel: `Open ${offers[0].company}`,
+    });
+  }
+
+  if (today.goingQuiet.length) {
+    const top = today.goingQuiet[0];
+    out.push({
+      id: "quiet",
+      tone: "attention",
+      title: today.goingQuiet.length === 1 ? "An application is going quiet" : `${today.goingQuiet.length} applications are going quiet`,
+      detail: `Longest wait: ${top.company}, ${plural(daysQuiet(doc, top, now), "day")} without a reply. A short follow-up often restarts things.`,
+      href: "#going-quiet",
+      linkLabel: "See who's going quiet",
+    });
+  }
+
+  let best: { name: string; rate: number; used: number } | undefined;
+  for (const r of doc.resumeVersions) {
+    const st = resumeStats(doc, r.id);
+    if (st.used >= 3 && st.rate !== null && (!best || st.rate > best.rate)) best = { name: r.name, rate: st.rate, used: st.used };
+  }
+  if (best && best.rate > 0) {
+    out.push({
+      id: "resume",
+      tone: "opportunity",
+      title: `"${best.name}" is your strongest resume`,
+      detail: `${best.rate}% of the ${best.used} applications that used it reached a recruiter screen or further.`,
+      href: "/resumes/",
+      linkLabel: "Compare resumes",
+    });
+  }
+
+  const activeCount = doc.opportunities.filter((o) => stageGroupOf(doc, o) === "active" && !o.onHold).length;
+  const prospects = doc.opportunities.filter((o) => stageGroupOf(doc, o) === "prospecting" && !o.onHold).length;
+  if (doc.opportunities.length > 0 && activeCount < 3) {
+    out.push({
+      id: "thin",
+      tone: "attention",
+      title: "Your active pipeline is thin",
+      detail: prospects
+        ? `Only ${plural(activeCount, "application")} in progress, with ${plural(prospects, "role")} waiting in Prospecting.`
+        : `Only ${plural(activeCount, "application")} in progress. Adding a few leads keeps momentum up.`,
+      href: "/pipeline/",
+      linkLabel: "Open the pipeline",
+    });
+  }
+
+  return out.slice(0, limit);
+}
+
+// ---------------------------------------------------------------------------
 // Formatting
 // ---------------------------------------------------------------------------
 

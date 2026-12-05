@@ -8,7 +8,7 @@ C³ is a candidate-side job search dashboard: pipeline board, Today view, interv
 
 ## Using it
 
-- **Today**: interviews this week, what's waiting on you ("Your move"), what's gone quiet, and recent activity.
+- **Today**: metric tiles (active opportunities, interviews this week, response rate, what's waiting on you), **C³ Signals** (the three things most worth your attention, worked out by simple rules from your own data, with no AI), then interviews this week, "Your move", what's gone quiet, and recent activity.
 - **Pipeline**: drag cards between stages, or use **Move to** on any card. With the keyboard, focus a card's drag handle, press Space, use the arrow keys, then press Space again.
 - **Quick add**: press `N` or `Ctrl/⌘ K` to add an opportunity, log an event, schedule an interview, or jump to any opportunity.
 - **Hide comp**: the header toggle or `Shift+H` replaces every compensation value with "Hidden", which helps when screen sharing.
@@ -54,6 +54,10 @@ Pull requests run the full test suite, including Playwright and axe, from `.gith
 - `src/lib/store/`: the repository layer. Components never touch storage directly. `storage.ts` is the only module that uses Web Storage, so Phase 1 can replace it with Supabase.
 - If stored data fails validation, C³ shows a recovery screen, offers a download of the raw value, and never overwrites it.
 - Accessibility targets WCAG 2.2 AA. See `docs/a11y-contrast.md` and `tests/e2e/`.
+
+## Design
+
+The visual design is a reimagined enterprise HCM look inspired by ADP's Workforce Now and Lyric: a Midnight navigation rail, a strong red for primary actions, Insight Blue for interaction and focus, and Teal / Amber / Coral for positive, attention and risk states, set in Inter with tabular numbers for metrics. C³ is a personal project and is **not affiliated with or endorsed by ADP**. No ADP logos or assets are used; the only mention of ADP in the app is the affiliation note in the navigation rail.
 
 ## Privacy
 

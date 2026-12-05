@@ -28,7 +28,7 @@ export function OpportunityView() {
         <OpportunityDetail opportunity={opp} onDeleted={() => router.push("/pipeline/")} />
       ) : (
         <div className="grid gap-2">
-          <h1 className="text-2xl font-semibold">Opportunity not found</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Opportunity not found</h1>
           <p className="text-sm">
             {id
               ? "There's no opportunity with that link in this browser. It may have been deleted, or it was saved in another browser or in demo mode."
