@@ -29,7 +29,7 @@ export function Wordmark({ compact, onRail, className }: { compact?: boolean; on
           <span className={cn("text-lg font-bold tracking-tight", onRail && "text-rail-fg")}>
             C<sup className={onRail ? "text-rail-accent" : "text-brand"}>3</sup>
           </span>{" "}
-          <span className={cn("text-xs font-medium", onRail ? "text-rail-muted" : "text-muted-foreground")}>
+          <span className={cn("text-xs font-medium whitespace-nowrap", onRail ? "text-rail-muted" : "text-muted-foreground")}>
             Candidate Command Center
           </span>
         </span>

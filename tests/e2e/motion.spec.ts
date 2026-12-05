@@ -15,7 +15,7 @@ test("no transitions or animations run with prefers-reduced-motion", async ({ pa
   expect(style.dur).toBe("0s");
 
   // Celebration becomes a static badge
-  await c.getByRole("button", { name: /Move to/ }).click();
+  await c.getByRole("button", { name: /to another stage$/ }).click();
   await page.getByRole("menuitem", { name: "Interviewing" }).click();
   const badge = card(page, "Pebblewise").getByText("Nice! Interviewing");
   await expect(badge).toBeVisible();

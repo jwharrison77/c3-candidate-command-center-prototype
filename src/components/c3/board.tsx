@@ -228,20 +228,20 @@ export function Board({ columns, prospecting, onOpen, label }: BoardProps) {
           announcements,
           screenReaderInstructions: {
             draggable:
-              "To move this card, press Space or Enter. Use the arrow keys to choose a stage, then press Space or Enter to drop it, or Escape to cancel. You can also use the Move to menu.",
+              "To move this card, press Space or Enter. Use the arrow keys to choose a stage, then press Space or Enter to drop it, or Escape to cancel. You can also use the card menu.",
           },
         }}
       >
         <div className="relative flex min-h-[60vh] flex-wrap items-start gap-3 pb-4" role="presentation">
           {prospecting ? (
             prospectingOpen ? (
-              <div className="flex min-w-48 flex-1 basis-48 flex-col gap-3 self-stretch rounded-xl border border-dashed bg-surface p-2">
+              <div className="flex min-w-52 flex-1 basis-52 flex-col gap-3 self-stretch rounded-lg border border-dashed bg-surface p-3">
                 <button
                   type="button"
                   aria-expanded="true"
                   aria-controls="prospecting-stages"
                   onClick={() => setProspectingOpen(false)}
-                  className="flex min-h-8 items-center justify-between gap-2 rounded-md px-2 text-sm font-semibold hover:bg-muted"
+                  className="flex min-h-11 items-center justify-between gap-2 rounded-md px-2 font-semibold hover:bg-muted"
                 >
                   <span>Prospecting</span>
                   <ChevronLeft aria-hidden="true" className="size-4" />
@@ -268,7 +268,7 @@ export function Board({ columns, prospecting, onOpen, label }: BoardProps) {
                   aria-expanded="false"
                   aria-controls="prospecting-stages"
                   onClick={() => setProspectingOpen(true)}
-                  className="flex h-full min-h-40 w-12 flex-col items-center gap-2 rounded-xl border border-dashed bg-surface py-3 text-sm font-semibold hover:bg-muted"
+                  className="flex h-full min-h-40 w-12 flex-col items-center gap-2 rounded-lg border border-dashed bg-surface py-3 font-semibold hover:bg-muted"
                 >
                   <ChevronRight aria-hidden="true" className="size-4" />
                   <span className="[writing-mode:vertical-rl]">Prospecting ({prospectCount})</span>
@@ -322,20 +322,20 @@ function Column({
       aria-labelledby={headingId}
       data-stage-id={stage.id}
       className={cn(
-        "flex min-w-0 flex-col gap-2 self-stretch rounded-xl bg-surface p-2 motion-safe:transition-colors motion-safe:duration-150",
-        compact ? "w-full" : "min-w-40 flex-1 basis-40",
+        "flex min-w-0 flex-col gap-3 self-stretch rounded-lg bg-surface p-2 motion-safe:transition-colors motion-safe:duration-150",
+        compact ? "w-full" : "min-w-48 flex-1 basis-48",
         isOver && "bg-muted ring-2 ring-ring",
       )}
     >
-      <h3 id={headingId} className="flex items-center justify-between px-1 text-sm font-semibold">
+      <h3 id={headingId} className="flex min-h-8 items-center justify-between gap-2 px-1 font-semibold">
         <span>{stage.name}</span>
-        <span className="rounded-full bg-background px-2 text-xs font-medium text-muted-foreground">
+        <span className="tabular rounded-full bg-card px-2.5 py-0.5 text-sm font-medium text-muted-foreground">
           {items.length}
           <span className="sr-only"> {items.length === 1 ? "opportunity" : "opportunities"}</span>
         </span>
       </h3>
       {items.length ? (
-        <ul className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-labelledby={headingId}>
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-3" aria-labelledby={headingId}>
           {items.map((o) => (
             <li key={o.id}>
               <DraggableCard opportunity={o} now={now} onOpen={onOpen} onMove={onMove} />
@@ -343,9 +343,9 @@ function Column({
           ))}
         </ul>
       ) : (
-        <p className="flex items-center gap-1.5 rounded-lg border border-dashed px-2 py-4 text-xs text-muted-foreground">
-          <Inbox aria-hidden="true" className="size-3.5" />
-          Nothing here yet. Drag a card here or use Move to.
+        <p className="flex items-start gap-2 rounded-lg border border-dashed px-3 py-5 text-sm text-muted-foreground">
+          <Inbox aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          Nothing here yet. Drag a card here, or use a card menu to move it.
         </p>
       )}
     </section>
@@ -395,16 +395,16 @@ function StageList({
 }) {
   const headingId = `list-${stage.id}`;
   return (
-    <section aria-labelledby={headingId} data-stage-id={stage.id} className="grid gap-2">
-      <h3 id={headingId} className="flex items-center gap-2 text-sm font-semibold">
+    <section aria-labelledby={headingId} data-stage-id={stage.id} className="grid gap-3">
+      <h3 id={headingId} className="flex items-center gap-2 text-lg font-semibold">
         {stage.name}
-        <span className="rounded-full bg-surface px-2 text-xs font-medium text-muted-foreground">
+        <span className="rounded-full bg-surface px-2 text-sm font-medium text-muted-foreground">
           {items.length}
           <span className="sr-only"> {items.length === 1 ? "opportunity" : "opportunities"}</span>
         </span>
       </h3>
       {items.length ? (
-        <ul className="grid gap-2">
+        <ul className="grid gap-3">
           {items.map((o) => (
             <li key={o.id}>
               <OpportunityCard opportunity={o} now={now} onOpen={onOpen} onMove={onMove} />
@@ -412,7 +412,7 @@ function StageList({
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">Nothing in {stage.name}.</p>
+        <p className="text-muted-foreground">Nothing in {stage.name}.</p>
       )}
     </section>
   );

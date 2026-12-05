@@ -64,13 +64,14 @@ export const OpportunityCard = forwardRef<HTMLElement, Props>(function Opportuni
       aria-labelledby={titleId}
       data-opportunity-id={opp.id}
       className={cn(
-        "group/card grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-lg border bg-card p-3 text-card-foreground shadow-xs motion-safe:animate-card-in",
+        "group/card grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border bg-card p-4 text-card-foreground shadow-xs motion-safe:animate-card-in",
         "motion-safe:transition-shadow motion-safe:duration-150",
         isDragging && !isOverlay && "opacity-40",
         isOverlay && "shadow-lg ring-2 ring-ring",
       )}
     >
-      <div className="flex items-start gap-1">
+      {/* Toolbar row: drag handle, source and the move menu, so the title gets the full card width. */}
+      <div className="-mx-2 -mt-2 flex min-h-11 items-center gap-1">
         {drag ? (
           <button
             type="button"
@@ -78,26 +79,29 @@ export const OpportunityCard = forwardRef<HTMLElement, Props>(function Opportuni
             {...drag.attributes}
             {...(drag.listeners as HTMLAttributes<HTMLButtonElement>)}
             aria-label={`Drag ${opp.company}, ${opp.roleTitle}`}
-            className="-ml-1 inline-flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:cursor-grabbing"
+            className="inline-flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:cursor-grabbing"
           >
-            <GripVertical aria-hidden="true" className="size-4" />
+            <GripVertical aria-hidden="true" className="size-5" />
           </button>
         ) : null}
-        <h3 id={titleId} className="min-w-0 flex-1 text-sm leading-snug">
-          <button
-            type="button"
-            onClick={(e) => onOpen(opp.id, e.currentTarget)}
-            className="block w-full min-w-0 rounded-sm text-left hover:underline"
-          >
-            <span className="block truncate font-semibold">{opp.company}</span>
-            <span className="block text-muted-foreground">{opp.roleTitle}</span>
-          </button>
-        </h3>
+        <span className={cn("min-w-0 flex-1", !drag && "pl-2")}>
+          <SourceLabel source={opp.source} atsName={opp.atsName} />
+        </span>
+        {!isOverlay ? <MoveToMenu opportunity={opp} onMove={onMove} compact /> : null}
       </div>
 
-      <SourceLabel source={opp.source} atsName={opp.atsName} />
+      <h3 id={titleId} className="leading-snug">
+        <button
+          type="button"
+          onClick={(e) => onOpen(opp.id, e.currentTarget)}
+          className="block w-full min-w-0 rounded-sm text-left break-words hover:underline"
+        >
+          <span className="block font-semibold">{opp.company}</span>
+          <span className="mt-0.5 block text-sm text-muted-foreground">{opp.roleTitle}</span>
+        </button>
+      </h3>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         <BallBadge ball={opp.ballInCourt} />
         {stale ? <FreshnessBadge days={quiet} /> : null}
         {opp.onHold ? <HoldBadge /> : null}
@@ -105,10 +109,10 @@ export const OpportunityCard = forwardRef<HTMLElement, Props>(function Opportuni
       </div>
 
       {progress || next || comp ? (
-        <dl className="grid gap-1 text-xs text-muted-foreground">
+        <dl className="grid gap-1.5 text-sm text-muted-foreground">
           {progress ? (
             <div className="flex items-center gap-1.5">
-              <Layers aria-hidden="true" className="size-3.5 shrink-0" />
+              <Layers aria-hidden="true" className="size-4 shrink-0" />
               <dt className="sr-only">Interview rounds</dt>
               <dd>
                 Round {progress.current} of {progress.total}
@@ -117,14 +121,14 @@ export const OpportunityCard = forwardRef<HTMLElement, Props>(function Opportuni
           ) : null}
           {next ? (
             <div className="flex items-center gap-1.5">
-              <CalendarClock aria-hidden="true" className="size-3.5 shrink-0" />
+              <CalendarClock aria-hidden="true" className="size-4 shrink-0" />
               <dt className="sr-only">Next interview</dt>
               <dd>{formatDateTimeWithZone(new Date(next.start))}</dd>
             </div>
           ) : null}
           {comp ? (
             <div className="flex items-center gap-1.5">
-              <Wallet aria-hidden="true" className="size-3.5 shrink-0" />
+              <Wallet aria-hidden="true" className="size-4 shrink-0" />
               <dt className="sr-only">Compensation</dt>
               <dd>
                 <CompValue>{comp}</CompValue>
@@ -134,11 +138,6 @@ export const OpportunityCard = forwardRef<HTMLElement, Props>(function Opportuni
         </dl>
       ) : null}
 
-      {!isOverlay ? (
-        <div className="flex justify-end">
-          <MoveToMenu opportunity={opp} onMove={onMove} />
-        </div>
-      ) : null}
     </article>
   );
 });

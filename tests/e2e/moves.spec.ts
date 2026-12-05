@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("Move to menu moves a card and announces it", async ({ page }) => {
-  await card(page, "Copperpine").getByRole("button", { name: /Move to/ }).click();
+  await card(page, "Copperpine").getByRole("button", { name: /to another stage$/ }).click();
   await page.getByRole("menuitem", { name: "Applied / Submitted" }).click();
   await expect(liveRegion(page)).toHaveText("Copperpine Software moved to Applied / Submitted");
   await expect(column(page, "applied").locator("article", { hasText: "Copperpine" })).toBeVisible();

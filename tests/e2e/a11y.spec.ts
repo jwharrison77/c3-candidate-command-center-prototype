@@ -38,7 +38,7 @@ for (const scheme of ["light", "dark"] as const) {
     test("comp visible, sheet, command bar and dialogs have no serious violations", async ({ page }) => {
       await page.goto("/pipeline/?demo=1");
       await expect(page.locator("main h1")).toBeVisible();
-      await page.getByRole("switch", { name: "Hide comp" }).click();
+      await page.getByRole("switch", { name: "Hide Comp" }).click();
       await page.getByRole("button", { name: /Prospecting/ }).click();
       expect(await seriousViolations(page)).toEqual([]);
       await page.locator("h3 button", { hasText: "Vantafield" }).click();
@@ -61,7 +61,7 @@ for (const scheme of ["light", "dark"] as const) {
 
 test("form errors are tied to their fields", async ({ page }) => {
   await page.goto("/?demo=1");
-  await page.getByRole("button", { name: "New opportunity" }).click();
+  await page.getByRole("button", { name: "New Opportunity" }).click();
   await page.getByRole("button", { name: "Add opportunity" }).click();
   const company = page.getByLabel("Company (required)");
   await expect(company).toHaveAttribute("aria-invalid", "true");

@@ -60,7 +60,7 @@ function TodaySection({
     <section
       id={id}
       aria-labelledby={`${id}-h`}
-      className="grid content-start gap-3 rounded-2xl border bg-card p-5 shadow-xs scroll-mt-24"
+      className="grid content-start gap-4 rounded-lg border bg-card p-6 shadow-xs scroll-mt-24"
     >
       <h2 id={`${id}-h`} className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
         <span aria-hidden="true" className="inline-flex size-8 items-center justify-center rounded-lg bg-notice-bg text-insight">
@@ -80,14 +80,14 @@ function TodaySection({
 }
 
 function Empty({ children }: { children: ReactNode }) {
-  return <div className="grid gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{children}</div>;
+  return <div className="grid gap-2 rounded-lg border border-dashed p-5 text-muted-foreground">{children}</div>;
 }
 
 function OppLink({ id, company, role }: { id: string; company: string; role: string }) {
   return (
-    <Link href={`/opportunity/?id=${id}`} className="font-semibold underline-offset-2 hover:underline">
-      {company}
-      <span className="font-normal text-muted-foreground"> · {role}</span>
+    <Link href={`/opportunity/?id=${id}`} className="group grid w-fit gap-0.5">
+      <span className="font-semibold underline-offset-2 group-hover:underline">{company}</span>
+      <span className="text-sm text-muted-foreground">{role}</span>
     </Link>
   );
 }
@@ -113,7 +113,7 @@ function MetricTile({
   const TrendIcon: LucideIcon | null =
     trend === "up" ? ArrowUpRight : trend === "good" ? CircleCheck : trend === "warn" ? CircleAlert : null;
   return (
-    <div className="grid content-start gap-1 rounded-2xl border bg-card p-5 shadow-xs">
+    <div className="grid content-start gap-1 rounded-lg border bg-card p-5 shadow-xs">
       <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
       <dd className="tabular text-4xl font-semibold tracking-tight">{value}</dd>
       <dd
@@ -137,7 +137,7 @@ const SIGNAL_TAGS: Record<SignalTone, { label: string; tone: "stale" | "me" | "w
 
 function SignalsPanel({ signals }: { signals: Signal[] }) {
   return (
-    <section aria-labelledby="signals-h" className="grid gap-4 rounded-2xl bg-signals-bg p-5 md:p-6">
+    <section aria-labelledby="signals-h" className="grid gap-5 rounded-lg bg-signals-bg p-6 md:p-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-sm font-semibold text-insight">
           <Sparkles aria-hidden="true" className="size-5" />
@@ -158,16 +158,16 @@ function SignalsPanel({ signals }: { signals: Signal[] }) {
             const tag = SIGNAL_TAGS[sig.tone];
             const internal = sig.href.startsWith("#");
             const linkClass =
-              "inline-flex items-center gap-1 text-sm font-semibold text-insight underline-offset-2 hover:underline";
+              "inline-flex min-h-11 items-center gap-1.5 font-semibold text-insight underline-offset-2 hover:underline";
             return (
-              <li key={sig.id} className="grid gap-1.5 rounded-xl bg-card p-4 shadow-xs">
+              <li key={sig.id} className="grid gap-2 rounded-lg bg-card p-5 shadow-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <Pill tone={tag.tone} icon={tag.icon}>
                     {tag.label}
                   </Pill>
                   <h3 className="font-semibold">{sig.title}</h3>
                 </div>
-                <p className="text-sm">{sig.detail}</p>
+                <p>{sig.detail}</p>
                 <p>
                   {internal ? (
                     <a href={sig.href} className={linkClass}>
@@ -188,7 +188,7 @@ function SignalsPanel({ signals }: { signals: Signal[] }) {
       ) : (
         <p className="text-sm">Nothing overdue, nothing gone quiet. Keep adding leads to stay ahead.</p>
       )}
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Worked out from your own pipeline by simple rules. No AI, and nothing leaves this browser.
       </p>
     </section>
@@ -213,8 +213,8 @@ export function TodayView() {
     (!lastExportAt || differenceInCalendarDays(now, new Date(lastExportAt)) >= 7);
 
   return (
-    <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-rail p-6 text-rail-fg shadow-sm md:p-8 [&_:focus-visible]:outline-rail-accent">
+    <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-8">
+      <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg bg-rail p-6 text-rail-fg shadow-sm md:p-8 [&_:focus-visible]:outline-rail-accent">
         <div className="grid gap-1">
           <p className="text-sm font-medium text-rail-accent">{greeting(now)}</p>
           <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">Today</h1>
@@ -232,7 +232,7 @@ export function TodayView() {
         </div>
         <Button size="lg" onClick={() => openCommand("new-opportunity")}>
           <Plus aria-hidden="true" />
-          New opportunity
+          New Opportunity
         </Button>
       </div>
 
@@ -243,13 +243,13 @@ export function TodayView() {
           </h2>
           <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <MetricTile
-              label="Active opportunities"
+              label="Active Opportunities"
               value={String(m.active)}
               note={m.addedThisWeek ? `${m.addedThisWeek} added this week` : "None added this week"}
               trend={m.addedThisWeek ? "up" : "neutral"}
             />
             <MetricTile
-              label="Interviews this week"
+              label="Interviews This Week"
               value={String(m.interviewsThisWeek)}
               note={
                 m.nextInterview
@@ -258,7 +258,7 @@ export function TodayView() {
               }
             />
             <MetricTile
-              label="Response rate"
+              label="Response Rate"
               value={m.responseRate === null ? "\u2013" : `${m.responseRate}%`}
               note={
                 m.applied
@@ -268,7 +268,7 @@ export function TodayView() {
               trend={m.responseRate !== null && m.responseRate >= 30 ? "up" : "neutral"}
             />
             <MetricTile
-              label="Waiting on you"
+              label="Waiting on You"
               value={String(m.yourMove)}
               note={m.overdue ? `${m.overdue} overdue` : "Nothing overdue"}
               trend={m.overdue ? "warn" : "good"}
@@ -289,13 +289,13 @@ export function TodayView() {
             Your data lives only in this browser, so a quick export keeps it safe.
           </p>
           <Link href="/settings/#backup" className="font-medium underline underline-offset-2">
-            Export a backup
+            Export a Backup
           </Link>
         </aside>
       ) : null}
 
       {doc.opportunities.length === 0 ? (
-        <section aria-labelledby="welcome-h" className="grid gap-3 rounded-2xl border bg-card p-6 shadow-xs">
+        <section aria-labelledby="welcome-h" className="grid gap-3 rounded-lg border bg-card p-6 shadow-xs">
           <h2 id="welcome-h" className="text-lg font-semibold">
             Welcome to <span aria-hidden="true">C³</span><span className="sr-only">C3</span>
           </h2>
@@ -306,29 +306,29 @@ export function TodayView() {
           <div className="flex flex-wrap gap-2">
             <Button size="lg" onClick={() => openCommand("new-opportunity")}>
               <Plus aria-hidden="true" />
-              Add your first opportunity
+              Add Your First Opportunity
             </Button>
             <Button size="lg" variant="outline" onClick={enterDemo}>
-              Try demo data
+              Try Demo Data
             </Button>
           </div>
         </section>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-8 lg:grid-cols-2">
         <TodaySection id="interviews-week" title="Interviews today and this week" icon={CalendarCheck} count={t.interviewsThisWeek.length}>
           {t.interviewsThisWeek.length ? (
             <div className="grid gap-4">
               {groupByDay(t.interviewsThisWeek, (i) => new Date(i.start)).map((g) => (
                 <div key={g.day.toISOString()} className="grid gap-2">
-                  <h3 className="text-sm font-semibold">{formatDayHeading(g.day, now)}</h3>
-                  <ul className="grid gap-2">
+                  <h3 className="font-semibold">{formatDayHeading(g.day, now)}</h3>
+                  <ul className="grid gap-3">
                     {g.items.map((iv) => {
                       const o = opp(iv.opportunityId);
                       const start = new Date(iv.start);
                       const round = o?.interviewRounds.find((r) => r.id === iv.roundId);
                       return (
-                        <li key={iv.id} className="grid gap-1 rounded-lg border p-3 text-sm">
+                        <li key={iv.id} className="grid gap-2 rounded-lg border p-4">
                           <div className="flex flex-wrap items-center gap-2">
                             <time dateTime={iv.start} className="font-medium">
                               {relativeTime(start)}, {formatTimeWithZone(start)}
@@ -358,9 +358,9 @@ export function TodayView() {
 
         <TodaySection id="your-move" title="Your move" icon={Hand} count={t.yourMove.length}>
           {t.yourMove.length ? (
-            <ul className="grid gap-2">
+            <ul className="grid gap-3">
               {t.yourMove.map((o) => (
-                <li key={o.id} className="grid gap-1 rounded-lg border p-3 text-sm">
+                <li key={o.id} className="grid gap-2 rounded-lg border p-4">
                   <OppLink id={o.id} company={o.company} role={o.roleTitle} />
                   <p>{o.nextAction ?? "Decide on a next step."}</p>
                   <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
@@ -388,9 +388,9 @@ export function TodayView() {
             Waiting on them with no activity for {stale} {stale === 1 ? "day" : "days"} or more.
           </p>
           {t.goingQuiet.length ? (
-            <ul className="grid gap-2">
+            <ul className="grid gap-3">
               {t.goingQuiet.map((o) => (
-                <li key={o.id} className="grid gap-2 rounded-lg border p-3 text-sm">
+                <li key={o.id} className="grid gap-3 rounded-lg border p-4">
                   <OppLink id={o.id} company={o.company} role={o.roleTitle} />
                   <div className="flex flex-wrap items-center gap-2">
                     <FreshnessBadge days={daysQuiet(doc, o, now)} />
@@ -399,7 +399,7 @@ export function TodayView() {
                   <div>
                     <Button variant="outline" size="sm" onClick={() => openCommand("log-event", o.id)}>
                       <MessageSquarePlus aria-hidden="true" />
-                      Log follow-up<span className="sr-only"> for {o.company}</span>
+                      Log Follow-Up<span className="sr-only"> for {o.company}</span>
                     </Button>
                   </div>
                 </li>
@@ -415,12 +415,12 @@ export function TodayView() {
         <TodaySection id="recent-activity" title="Recent activity" icon={Activity} count={t.recentActivity.length}>
           <p className="text-sm text-muted-foreground">The last 7 days.</p>
           {t.recentActivity.length ? (
-            <ul className="grid gap-2">
+            <ul className="grid gap-3">
               {t.recentActivity.slice(0, 15).map((ev) => {
                 const o = opp(ev.opportunityId);
                 const d = new Date(ev.date);
                 return (
-                  <li key={ev.id} className="grid gap-1 rounded-lg border p-3 text-sm">
+                  <li key={ev.id} className="grid gap-2 rounded-lg border p-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <Pill tone="chip" icon={Activity}>
                         {EVENT_TYPE_LABELS[ev.type]}

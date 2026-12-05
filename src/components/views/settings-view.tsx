@@ -24,7 +24,7 @@ const DEFAULT_IDS = new Set(DEFAULT_STAGES.map((s) => s.id));
 
 function Card({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-xl border bg-card p-4 scroll-mt-24">
+    <section id={id} aria-labelledby={`${id}-h`} className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border bg-card p-4 scroll-mt-24">
       <div className="grid gap-1">
         <h2 id={`${id}-h`} className="text-lg font-semibold">
           {title}
@@ -73,7 +73,7 @@ export function SettingsView() {
         />
         <SwitchRow
           id="settings-hide-comp"
-          label="Hide comp"
+          label="Hide Comp"
           description="Replace every compensation value with “Hidden”. Shortcut: Shift+H."
           checked={settings.hideComp}
           onChange={(on) => guard((r) => r.updateSettings({ hideComp: on }), () => (on ? "Compensation hidden" : "Compensation shown"))}
@@ -82,7 +82,7 @@ export function SettingsView() {
           <legend className="text-sm font-medium">Theme</legend>
           <div className="flex flex-wrap gap-4">
             {(["system", "light", "dark"] as ThemePreference[]).map((t) => (
-              <label key={t} className="inline-flex min-h-6 items-center gap-2 text-sm">
+              <label key={t} className="inline-flex min-h-11 items-center gap-2">
                 <input
                   type="radio"
                   name="theme"
@@ -157,7 +157,7 @@ function StaleForm({ value, onSave }: { value: number; onSave: (n: number) => vo
   };
   return (
     <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-2">
-      <Field label="Going quiet after (days)" hint="Opportunities waiting on them with no activity this long show as going quiet." error={error} className="w-full max-w-xs">
+      <Field label="Going Quiet After (Days)" hint="Opportunities waiting on them with no activity this long show as going quiet." error={error} className="w-full max-w-xs">
         {(p) => <TextInput {...p} type="number" min={1} max={365} inputMode="numeric" value={v} onChange={(e) => setV(e.target.value)} />}
       </Field>
       <Button type="submit" variant="outline" size="lg">
@@ -251,12 +251,12 @@ function StageEditor() {
                 setNewNames((n) => ({ ...n, [g]: "" }));
               }}
             >
-              <Field label={`New ${GROUP_LABELS[g]} stage`} className="min-w-40 flex-1">
+              <Field label={`New ${GROUP_LABELS[g]} Stage`} className="min-w-40 flex-1">
                 {(p) => <TextInput {...p} value={newNames[g] ?? ""} onChange={(e) => setNewNames((n) => ({ ...n, [g]: e.target.value }))} />}
               </Field>
               <Button type="submit" variant="outline" size="lg">
                 <Plus aria-hidden="true" />
-                Add stage
+                Add Stage
               </Button>
             </form>
           </fieldset>
@@ -274,7 +274,7 @@ function StageName({ stage, onCommit }: { stage: Stage; onCommit: (name: string)
     else if (t !== stage.name) onCommit(t);
   };
   return (
-    <Field label="Stage name">
+    <Field label="Stage Name">
       {(p) => (
         <TextInput
           {...p}
@@ -324,7 +324,7 @@ function RoundsTemplate({ rounds, onSave }: { rounds: string[]; onSave: (r: stri
         )}
       />
       <div className="flex flex-wrap items-end gap-2">
-        <Field label="Add a round" className="min-w-40 flex-1">
+        <Field label="Add a Round" className="min-w-40 flex-1">
           {(p) => (
             <TextInput
               {...p}
@@ -360,7 +360,7 @@ function RoundsTemplate({ rounds, onSave }: { rounds: string[]; onSave: (r: stri
           disabled={!dirty}
           onClick={() => onSave(names.map((n) => n.trim()).filter(Boolean))}
         >
-          Save default rounds
+          Save Default Rounds
         </Button>
       </div>
     </div>

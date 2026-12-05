@@ -150,7 +150,7 @@ export function buildSeed(now: Date = new Date()): C3Document {
   const bramble = opp({ company: "Bramblecrest Labs", roleTitle: "Senior Product Manager, Developer Tools", stageId: STAGE_IDS.watching, source: "LinkedIn", ballInCourt: "me", location: "Denver, CO", workMode: "Hybrid", notes: "Waiting for the role to be re-posted after their reorg.", updatedDaysAgo: 2 });
   ev(bramble, "note", 2, "Saved posting; team page mentions a new platform group.", "LinkedIn");
 
-  const saltmeadow = opp({ company: "Saltmeadow Bio", roleTitle: "Product Lead, Data Platform", stageId: STAGE_IDS.toApply, source: "Referral", ballInCourt: "me", nextAction: "Ask Theo for a warm intro", nextActionDue: dateOnly(0), contactIds: [theo.id], resumeVersionId: rPlatform.id, workMode: "Remote", comp: comp({ rateType: "salary", postedRange: "$158k–$176k", source: "Job posting" }) });
+  const saltmeadow = opp({ company: "Saltmeadow Bio", roleTitle: "Product Lead, Data Platform", stageId: STAGE_IDS.toApply, source: "Referral", ballInCourt: "me", nextAction: "Ask Theo for a warm intro", nextActionDue: dateOnly(0), contactIds: [theo.id], resumeVersionId: rPlatform.id, workMode: "Remote", comp: comp({ rateType: "salary", postedRange: "$158k to $176k", source: "Job posting" }) });
   ev(saltmeadow, "note", 1, "Theo offered to refer me once I tailor the resume.", "Text");
 
   // --- Active ---------------------------------------------------------------
@@ -176,7 +176,7 @@ export function buildSeed(now: Date = new Date()): C3Document {
   ev(marigold, "screen", 6, "Recruiter screen went well; waiting on next steps.", "Phone");
   ev(marigold, "comp_mentioned", 6, "Recruiter shared base for the level.", "Phone");
 
-  const quillfeather = opp({ company: "Quillfeather Health", roleTitle: "Lead PM, Patient Experience", stageId: STAGE_IDS.interviewing, source: "LinkedIn", ballInCourt: "them", contactIds: [dana.id], resumeVersionId: rGrowth.id, interviewRounds: rounds(1), workMode: "Remote", comp: comp({ rateType: "salary", baseMin: 163000, baseMax: 181000, postedRange: "$150k–$190k", equity: "RSUs, details at offer", benefitsNotes: "HSA match, 401k 4%", pto: "Flexible", source: "Recruiter" }) });
+  const quillfeather = opp({ company: "Quillfeather Health", roleTitle: "Lead PM, Patient Experience", stageId: STAGE_IDS.interviewing, source: "LinkedIn", ballInCourt: "them", contactIds: [dana.id], resumeVersionId: rGrowth.id, interviewRounds: rounds(1), workMode: "Remote", comp: comp({ rateType: "salary", baseMin: 163000, baseMax: 181000, postedRange: "$150k to $190k", equity: "RSUs, details at offer", benefitsNotes: "HSA match, 401k 4%", pto: "Flexible", source: "Recruiter" }) });
   ev(quillfeather, "applied", 14, "Applied on LinkedIn.", "LinkedIn");
   ev(quillfeather, "screen", 9, "Screen with Dana: strong match on patient-facing work.", "Phone");
   ev(quillfeather, "interview", 5, "Round 1 complete.", "Zoom");
@@ -188,7 +188,7 @@ export function buildSeed(now: Date = new Date()): C3Document {
     interview(quillfeather, localInputToIsoWithOffset(toDateTimeInputValue(rounded)), 1, "Zoom", ["Avery Lindqvist", "Dana Whitlock"], "Walk through the intake redesign case study. Ask about the roadmap for caregivers.");
   }
 
-  const ironleaf = opp({ company: "Ironleaf Logistics", roleTitle: "Senior PM, Fleet Operations", stageId: STAGE_IDS.interviewing, source: "ATS", atsName: "Workday", ballInCourt: "me", nextAction: "Send thank-you note to Imani", nextActionDue: dateOnly(0), contactIds: [imani.id], resumeVersionId: rPlatform.id, interviewRounds: rounds(1), location: "Columbus, OH", workMode: "Hybrid", comp: comp({ rateType: "salary", postedRange: "$145k–$170k", source: "Job posting" }) });
+  const ironleaf = opp({ company: "Ironleaf Logistics", roleTitle: "Senior PM, Fleet Operations", stageId: STAGE_IDS.interviewing, source: "ATS", atsName: "Workday", ballInCourt: "me", nextAction: "Send thank-you note to Imani", nextActionDue: dateOnly(0), contactIds: [imani.id], resumeVersionId: rPlatform.id, interviewRounds: rounds(1), location: "Columbus, OH", workMode: "Hybrid", comp: comp({ rateType: "salary", postedRange: "$145k to $170k", source: "Job posting" }) });
   ev(ironleaf, "applied", 16, "Applied through Workday.", "ATS");
   ev(ironleaf, "interview", 1, "Panel with Imani and two engineers.", "Onsite");
   interview(ironleaf, at(2, 14), 2, "Onsite", ["Imani Rusk", "Ravi Okonkwo"], "Bring the routing metrics one-pager.");
