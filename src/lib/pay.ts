@@ -1,4 +1,4 @@
-import type { CompPackage, CurrentPay, EmploymentType, PayProfile } from "@/lib/schema";
+import type { CompPackage, CurrentPay, EmploymentType, OvertimeRule, PayProfile } from "@/lib/schema";
 
 /**
  * Compare Pay: turns a posted salary, hourly rate or contract total into a
@@ -18,8 +18,11 @@ import type { CompPackage, CurrentPay, EmploymentType, PayProfile } from "@/lib/
  *   92.35% of earnings, about 14.13%. The extra cost versus W-2 is about 6.48%
  *   of pay. The Social Security part stops at the yearly wage base, which this
  *   ignores; the deduction for half of self-employment tax is also ignored.
- * - Non-exempt W-2 employees get 1.5x pay for hours over 40 a week.
- *   Contractors are assumed to bill extra hours at their normal rate.
+ * - Non-exempt W-2 employees get 1.5x pay for hours over 40 a week. Some
+ *   states also pay overtime past a daily limit, and California pays double
+ *   time past 12 hours a day (see OVERTIME_RULE_SPECS). Hours are assumed to
+ *   be spread evenly across the workdays. Contractors are assumed to bill
+ *   extra hours at their normal rate.
  */
 
 export const WEEKDAYS_PER_YEAR = 260;
@@ -37,6 +40,75 @@ export const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {
   c2c: "Corp-to-corp (C2C)",
 };
 
+export const DEFAULT_DAYS_PER_WEEK = 5;
+
+interface OvertimeRuleSpec {
+  label: string;
+  /** Sentence-case summary, read after "overtime for hours". */
+  summary: string;
+  /** Hours a day after which 1.5x applies, or null for no daily limit. */
+  daily: number | null;
+  /** Hours a day after which 2x applies, or null for none. */
+  double: number | null;
+  /** A seventh straight workday pays 1.5x for its first 8 hours and 2x after. */
+  seventhDay: boolean;
+}
+
+/**
+ * Overtime rules, simplified. Every rule also pays 1.5x for straight-time
+ * hours past 40 a week. Rules vary by state and have exceptions, so the UI
+ * says to check the rules where the work is done.
+ */
+export const OVERTIME_RULE_SPECS: Record<OvertimeRule, OvertimeRuleSpec> = {
+  weekly: { label: "Over 40 Hours a Week (Federal)", summary: "over 40 a week", daily: null, double: null, seventhDay: false },
+  "daily-8": { label: "Over 8 Hours a Day or 40 a Week (Such as Alaska)", summary: "over 8 a day or 40 a week", daily: 8, double: null, seventhDay: false },
+  california: { label: "California: Over 8 a Day, Double After 12", summary: "over 8 a day or 40 a week, and double time over 12 a day", daily: 8, double: 12, seventhDay: true },
+  "california-4x10": { label: "California 4×10 Schedule: Over 10 a Day, Double After 12", summary: "over 10 a day or 40 a week, and double time over 12 a day", daily: 10, double: 12, seventhDay: true },
+  "daily-12": { label: "Over 12 Hours a Day or 40 a Week (Such as Colorado)", summary: "over 12 a day or 40 a week", daily: 12, double: null, seventhDay: false },
+};
+
+export interface OvertimeHours {
+  /** Weekly hours at the normal rate, at 1.5x and at 2x. */
+  straight: number;
+  overtime: number;
+  double: number;
+}
+
+/** Split a week's hours into straight time, overtime and double time under a rule. */
+export function splitHours(hoursPerWeek: number, daysPerWeek: number, rule: OvertimeRule): OvertimeHours {
+  const spec = OVERTIME_RULE_SPECS[rule];
+  const days = Math.min(7, Math.max(1, Math.round(daysPerWeek)));
+  const perDay = hoursPerWeek / days;
+  const dailyLimit = spec.daily ?? Infinity;
+  const doubleLimit = spec.double ?? Infinity;
+  let straight = 0;
+  let overtime = 0;
+  let double = 0;
+  for (let day = 1; day <= days; day++) {
+    if (spec.seventhDay && day === 7) {
+      overtime += Math.min(perDay, 8);
+      double += Math.max(0, perDay - 8);
+      continue;
+    }
+    straight += Math.min(perDay, dailyLimit);
+    overtime += Math.max(0, Math.min(perDay, doubleLimit) - dailyLimit);
+    double += Math.max(0, perDay - doubleLimit);
+  }
+  if (straight > 40) {
+    overtime += straight - 40;
+    straight = 40;
+  }
+  return { straight: round(straight), overtime: round(overtime), double: round(double) };
+}
+
+/** True when a non-exempt W-2 employee on these terms would earn overtime. */
+export function hasOvertime(input: Pick<PayInput, "hoursPerWeek" | "daysPerWeek" | "overtimeRule">): boolean {
+  const h = splitHours(input.hoursPerWeek ?? DEFAULT_HOURS_PER_WEEK, input.daysPerWeek ?? DEFAULT_DAYS_PER_WEEK, input.overtimeRule ?? "weekly");
+  return h.overtime + h.double > 0;
+}
+
+const hoursText = (n: number) => `${round(n)} ${n === 1 ? "hour" : "hours"}`;
+
 export type PayRateType = "salary" | "hourly" | "contract";
 
 /** One pay figure plus the terms that decide what it's worth. */
@@ -48,6 +120,8 @@ export interface PayInput {
   employmentType?: EmploymentType;
   exempt?: boolean;
   hoursPerWeek?: number;
+  daysPerWeek?: number;
+  overtimeRule?: OvertimeRule;
   paidHolidays?: number;
   paidTimeOffDays?: number;
   benefitsOffered?: boolean;
@@ -81,6 +155,8 @@ export interface PayBreakdown {
   employmentType: EmploymentType;
   exempt: boolean;
   hoursPerWeek: number;
+  daysPerWeek: number;
+  overtimeRule: OvertimeRule;
   benefitsOffered: boolean;
   /** Days off the person takes, and how many of those are paid. */
   daysOff: number;
@@ -126,11 +202,28 @@ export function computePay(input: PayInput, assumptions: PayAssumptions = DEFAUL
   const hoursPerWeek = input.hoursPerWeek ?? DEFAULT_HOURS_PER_WEEK;
   if (input.hoursPerWeek === undefined) assumed.push(`${DEFAULT_HOURS_PER_WEEK} hours a week`);
 
+  const daysPerWeek = input.daysPerWeek ?? DEFAULT_DAYS_PER_WEEK;
+  const overtimeRule = input.overtimeRule ?? "weekly";
+  const split = splitHours(hoursPerWeek, daysPerWeek, overtimeRule);
+  const overtimePossible = split.overtime + split.double > 0;
+
   const salaried = rateType === "salary";
   const exempt = contractor ? true : (input.exempt ?? salaried);
-  if (!contractor && input.exempt === undefined && hoursPerWeek > 40) {
+  if (!contractor && input.exempt === undefined && overtimePossible) {
     assumed.push(salaried ? "Exempt from overtime (typical for salary)" : "Paid overtime (typical for hourly)");
   }
+  const paysOvertime = !contractor && !exempt && overtimePossible;
+  if (paysOvertime && input.overtimeRule === undefined) assumed.push("Overtime after 40 hours a week (federal rule)");
+  if (paysOvertime && input.daysPerWeek === undefined && OVERTIME_RULE_SPECS[overtimeRule].daily !== null) {
+    assumed.push(`${DEFAULT_DAYS_PER_WEEK} workdays a week`);
+  }
+  const overtimeDetail = (rate: string) =>
+    [
+      split.overtime ? `${hoursText(split.overtime)} a week at 1.5 times` : null,
+      split.double ? `${hoursText(split.double)} a week at 2 times` : null,
+    ]
+      .filter(Boolean)
+      .join(" and ") + ` ${rate}`;
 
   const defaultPaid = salaried && !contractor;
   const paidHolidays = contractor ? 0 : (input.paidHolidays ?? (defaultPaid ? DEFAULT_SALARIED_PAID_HOLIDAYS : 0));
@@ -148,32 +241,36 @@ export function computePay(input: PayInput, assumptions: PayAssumptions = DEFAUL
   if (!contractor && input.benefitsOffered === undefined) assumed.push("Benefits offered (not stated)");
 
   const lines: PayLine[] = [];
-  const overtimeHoursPerWeek = Math.max(0, hoursPerWeek - 40);
   let basePay: number;
 
   if (salaried) {
     basePay = amount;
     lines.push({ key: "base", label: "Base salary", amount: round(amount), detail: "Covers paid holidays and vacation" });
-    if (!exempt && overtimeHoursPerWeek > 0) {
+    if (paysOvertime) {
+      // The salary is taken to pay for up to 40 hours a week at straight time.
+      // Overtime hours inside those 40 (from a daily limit) only add the premium.
       const hourly = amount / (DEFAULT_HOURS_PER_WEEK * 52);
-      const ot = hourly * 1.5 * overtimeHoursPerWeek * weeksWorked;
+      const coveredOvertimeHours = Math.min(hoursPerWeek, 40) - split.straight;
+      const ot = hourly * (1.5 * split.overtime + 2 * split.double - coveredOvertimeHours) * weeksWorked;
       lines.push({
         key: "overtime",
         label: "Overtime",
         amount: round(ot),
-        detail: `${overtimeHoursPerWeek} hours a week at 1.5 times ${money(round(hourly))} an hour`,
+        detail:
+          overtimeDetail(`${money(round(hourly))} an hour`) +
+          (coveredOvertimeHours > 0 ? `, less the straight pay your salary already covers for ${hoursText(coveredOvertimeHours)}` : ""),
       });
     }
   } else {
-    const straightHoursPerWeek = contractor ? hoursPerWeek : Math.min(hoursPerWeek, 40);
+    const straightHoursPerWeek = paysOvertime ? split.straight : hoursPerWeek;
     basePay = amount * straightHoursPerWeek * weeksWorked;
     lines.push({
       key: "base",
       label: "Pay for hours worked",
       amount: round(basePay),
-      detail: `${money(amount)} an hour, ${straightHoursPerWeek} hours a week, ${workDays} working days`,
+      detail: `${money(amount)} an hour, ${round(straightHoursPerWeek)} hours a week, ${workDays} working days`,
     });
-    const ptoPay = amount * (Math.min(hoursPerWeek, 40) / 5) * paidDaysOff;
+    const ptoPay = amount * (Math.min(hoursPerWeek, 40) / daysPerWeek) * paidDaysOff;
     lines.push({
       key: "paidTimeOff",
       label: "Paid time off",
@@ -185,12 +282,12 @@ export function computePay(input: PayInput, assumptions: PayAssumptions = DEFAUL
           : "You take no days off",
     });
     basePay += ptoPay;
-    if (!contractor && !exempt && overtimeHoursPerWeek > 0) {
+    if (paysOvertime) {
       lines.push({
         key: "overtime",
         label: "Overtime",
-        amount: round(amount * 1.5 * overtimeHoursPerWeek * weeksWorked),
-        detail: `${overtimeHoursPerWeek} hours a week at 1.5 times the rate`,
+        amount: round(amount * (1.5 * split.overtime + 2 * split.double) * weeksWorked),
+        detail: overtimeDetail("the rate"),
       });
     }
   }
@@ -248,6 +345,8 @@ export function computePay(input: PayInput, assumptions: PayAssumptions = DEFAUL
       employmentType,
       exempt,
       hoursPerWeek,
+      daysPerWeek,
+      overtimeRule,
       benefitsOffered,
       daysOff,
       paidDaysOff,
@@ -269,6 +368,8 @@ const terms = (c: Partial<CompPackage | CurrentPay>) => ({
   employmentType: c.employmentType,
   exempt: c.exempt,
   hoursPerWeek: c.hoursPerWeek,
+  daysPerWeek: c.daysPerWeek,
+  overtimeRule: c.overtimeRule,
   paidHolidays: c.paidHolidays,
   paidTimeOffDays: c.paidTimeOffDays,
   benefitsOffered: c.benefitsOffered,
@@ -365,11 +466,11 @@ export function scenariosFor(input: PayInput): Scenario[] {
       input: { ...input, employmentType: "1099" },
     },
   ];
-  if (input.rateType === "salary" && (input.hoursPerWeek ?? DEFAULT_HOURS_PER_WEEK) > 40) {
+  if (input.rateType === "salary" && hasOvertime(input)) {
     list.push({
       id: "non-exempt",
       label: "W-2, paid overtime",
-      description: "Non-exempt: hours over 40 a week are paid at 1.5 times",
+      description: `Non-exempt: overtime at 1.5 times for hours ${OVERTIME_RULE_SPECS[input.overtimeRule ?? "weekly"].summary}`,
       input: { ...input, employmentType: "w2", exempt: false },
     });
   }
@@ -380,6 +481,6 @@ export function scenariosFor(input: PayInput): Scenario[] {
 export function matchingScenario(input: PayInput): string {
   const type = input.employmentType ?? "w2";
   if (type !== "w2") return "1099";
-  if (input.rateType === "salary" && input.exempt === false && (input.hoursPerWeek ?? 40) > 40) return "non-exempt";
+  if (input.rateType === "salary" && input.exempt === false && hasOvertime(input)) return "non-exempt";
   return input.benefitsOffered === false ? "w2-no-benefits" : "w2-benefits";
 }

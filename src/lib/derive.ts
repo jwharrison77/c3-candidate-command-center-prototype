@@ -398,6 +398,24 @@ export function formatMoney(n: number): string {
   return moneyFmt.format(n);
 }
 
+const accountingFmt = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/**
+ * Tidy a typed money amount into accounting format ("168000" becomes
+ * "$168,000.00"). Text that isn't a plain amount is returned as typed so the
+ * form's own validation can explain the problem.
+ */
+export function formatMoneyInput(value: string): string {
+  const t = value.replace(/[$,\s]/g, "");
+  if (!t || !/^\d*\.?\d*$/.test(t) || t === ".") return value;
+  return accountingFmt.format(Number(t));
+}
+
 const RATE_SUFFIX: Record<CompPackage["rateType"], string> = {
   salary: "/yr",
   hourly: "/hr",

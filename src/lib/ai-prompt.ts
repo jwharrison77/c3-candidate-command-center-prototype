@@ -6,6 +6,7 @@ import {
   CLOSED_REASONS,
   CONTACT_TYPES,
   EMPLOYMENT_TYPES,
+  OVERTIME_RULES,
   EVENT_TYPES,
   INTERVIEW_FORMATS,
   RATE_TYPES,
@@ -136,7 +137,7 @@ ${tracked}
 - interview format: ${list(INTERVIEW_FORMATS)} (use Zoom for any video call)
 - contact type: ${list(CONTACT_TYPES)}
 - comp rateType: ${list(RATE_TYPES)}. baseMin and baseMax are plain numbers: yearly pay for salary, per hour for hourly. Other comp fields (bonus, equity, benefitsNotes, pto, postedRange, source) are short text.
-- comp pay details, only when stated: employmentType (${list(EMPLOYMENT_TYPES)}), exempt (true when there's no overtime pay), benefitsOffered (true or false), and plain numbers hoursPerWeek, paidHolidays, paidTimeOffDays, benefitsValue (what the employer pays toward benefits per year), retirementMatchPercent, bonusTargetPercent, contractMonths (length of a contract).
+- comp pay details, only when stated: employmentType (${list(EMPLOYMENT_TYPES)}), exempt (true when there's no overtime pay), overtimeRule (${list(OVERTIME_RULES)}: weekly is over 40 hours a week, daily-8 adds over 8 hours a day, california adds double time over 12 a day, california-4x10 is a California 10 hour day schedule, daily-12 adds over 12 hours a day), benefitsOffered (true or false), and plain numbers hoursPerWeek, daysPerWeek (whole number of workdays), paidHolidays, paidTimeOffDays, benefitsValue (what the employer pays toward benefits per year), retirementMatchPercent, bonusTargetPercent, contractMonths (length of a contract).
 - round status: ${list(ROUND_STATUSES)}
 
 ## Format

@@ -9,12 +9,22 @@ test("an empty workspace asks for current pay and explains the empty list", asyn
   await page.getByRole("button", { name: "Save Current Pay" }).click();
   await expect(page.getByText("Enter your pay, or Cancel if you'd rather not.")).toBeVisible();
 
-  await page.getByLabel("Pay (required)").fill("$100,000");
+  // Inputs in a row line up even when one field has a hint under it.
+  const pay = page.getByLabel("Pay (required)");
+  const where = page.getByLabel("Where", { exact: true });
+  expect((await pay.boundingBox())!.y).toBe((await where.boundingBox())!.y);
+
+  // Money is tidied into accounting format when you leave the field.
+  await pay.fill("100000");
+  await pay.blur();
+  await expect(pay).toHaveValue("$100,000.00");
   await page.getByLabel("Hours per Week").fill("abc");
   await page.getByRole("button", { name: "Save Current Pay" }).click();
   await expect(page.getByText(/Enter a number from 1 to 100/)).toBeVisible();
 
   await page.getByLabel("Hours per Week").fill("40");
+  await page.getByLabel("Workdays per Week").fill("4");
+  await page.getByLabel("Overtime Rule").selectOption("daily-8");
   await page.getByLabel("Where You Live").fill("Canton, GA");
   await page.getByRole("button", { name: "Save Current Pay" }).click();
   await expect(liveRegion(page)).toHaveText("Current pay saved");
@@ -22,7 +32,7 @@ test("an empty workspace asks for current pay and explains the empty list", asyn
   await expect(card).toContainText("$100,000/yr");
   await expect(card).toContainText("Assumed because it wasn't given");
   const stored = JSON.parse((await readStoredDoc(page))!);
-  expect(stored.workspace.settings.pay).toMatchObject({ current: { rateType: "salary", amount: 100000, hoursPerWeek: 40 }, homeLocation: "Canton, GA" });
+  expect(stored.workspace.settings.pay).toMatchObject({ current: { rateType: "salary", amount: 100000, hoursPerWeek: 40, daysPerWeek: 4, overtimeRule: "daily-8" }, homeLocation: "Canton, GA" });
 });
 
 test("opportunities compare against current pay, with scenarios and editable terms", async ({ page, context }) => {
@@ -65,7 +75,16 @@ test("the opportunity page links to Compare Pay and keeps pay details when comp 
   await seedLocal(page, doc);
   const marigold = doc.opportunities.find((o) => o.company === "Marigold Fintech")!;
   await page.goto(`/opportunity/?id=${marigold.id}`);
-  await page.getByLabel("Base Maximum").fill("180000");
+  const max = page.getByLabel("Base Maximum");
+  await max.fill("180000");
+  await max.blur();
+  await expect(max).toHaveValue("$180,000.00");
+
+  // The dropdown arrow is drawn 12px in from the right edge.
+  const select = page.getByLabel("Rate Type");
+  const box = (await select.boundingBox())!;
+  const arrow = (await select.locator("xpath=following-sibling::*[1]").boundingBox())!;
+  expect(Math.round(box.x + box.width - (arrow.x + arrow.width))).toBe(12);
   await page.getByRole("button", { name: "Save Compensation" }).click();
   await expect(liveRegion(page)).toHaveText("Compensation saved");
   const comp = JSON.parse((await readStoredDoc(page))!).opportunities.find((o: { id: string }) => o.id === marigold.id).comp;

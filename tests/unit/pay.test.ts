@@ -4,6 +4,8 @@ import {
   compInputs,
   computePay,
   difference,
+  hasOvertime,
+  splitHours,
   matchingScenario,
   rateToMatch,
   scenariosFor,
@@ -77,6 +79,67 @@ describe("computePay", () => {
     const contract = total({ rateType: "contract", amount: 60_000, contractMonths: 6 });
     expect(line(contract, "base")).toBe(120_000);
     expect(computePay({ rateType: "contract", amount: 60_000 })).toEqual({ ok: false, reason: expect.stringMatching(/contract length/) });
+  });
+});
+
+describe("overtime rules", () => {
+  it("splits a week's hours under each rule", () => {
+    // Federal: only hours over 40 a week.
+    expect(splitHours(50, 5, "weekly")).toEqual({ straight: 40, overtime: 10, double: 0 });
+    expect(splitHours(40, 4, "weekly")).toEqual({ straight: 40, overtime: 0, double: 0 });
+    // Daily 8: four 10 hour days are 8 hours of overtime even at 40 a week.
+    expect(splitHours(40, 4, "daily-8")).toEqual({ straight: 32, overtime: 8, double: 0 });
+    // California: 13 hour days pay 4 hours at 1.5x and 1 at 2x each day.
+    expect(splitHours(39, 3, "california")).toEqual({ straight: 24, overtime: 12, double: 3 });
+    // California seventh straight day: first 8 hours at 1.5x, the rest at 2x.
+    expect(splitHours(63, 7, "california")).toEqual({ straight: 40, overtime: 22, double: 1 }); // 6 daily + 8 over 40 a week + 8 on day 7
+    // A California 4x10 schedule has no overtime at 40 hours.
+    expect(splitHours(40, 4, "california-4x10")).toEqual({ straight: 40, overtime: 0, double: 0 });
+    expect(splitHours(44, 4, "california-4x10")).toEqual({ straight: 40, overtime: 4, double: 0 });
+    // Colorado style: over 12 a day.
+    expect(splitHours(42, 3, "daily-12")).toEqual({ straight: 36, overtime: 6, double: 0 });
+    expect(hasOvertime({ hoursPerWeek: 40, daysPerWeek: 4, overtimeRule: "daily-8" })).toBe(true);
+    expect(hasOvertime({ hoursPerWeek: 40, daysPerWeek: 4 })).toBe(false);
+  });
+
+  it("pays hourly overtime and double time from the rule", () => {
+    const b = total({ rateType: "hourly", amount: 40, employmentType: "w2", hoursPerWeek: 39, daysPerWeek: 3, overtimeRule: "california", benefitsOffered: false });
+    expect(line(b, "base")).toBe(40 * 24 * 48);
+    expect(line(b, "overtime")).toBe(40 * (1.5 * 12 + 2 * 3) * 48);
+    expect(b.lines.find((l) => l.key === "overtime")?.detail).toBe("12 hours a week at 1.5 times and 3 hours a week at 2 times the rate");
+    expect(b.assumed).not.toContain("Overtime after 40 hours a week (federal rule)");
+  });
+
+  it("adds only the premium for overtime a non-exempt salary already covers", () => {
+    // 4 x 10 under a daily 8 rule: salary covers all 40 hours, 8 of them are overtime, so add 0.5x for those.
+    const b = total({ rateType: "salary", amount: 104_000, exempt: false, hoursPerWeek: 40, daysPerWeek: 4, overtimeRule: "daily-8" });
+    expect(line(b, "overtime")).toBe(50 * 0.5 * 8 * 48);
+  });
+
+  it("labels the federal rule and five workdays when they're assumed", () => {
+    const fed = total({ rateType: "hourly", amount: 30, employmentType: "w2", hoursPerWeek: 45 });
+    expect(fed.assumed).toContain("Overtime after 40 hours a week (federal rule)");
+    const daily = total({ rateType: "hourly", amount: 30, employmentType: "w2", hoursPerWeek: 45, overtimeRule: "daily-8" });
+    expect(daily.assumed).toContain("5 workdays a week");
+    expect(line(daily, "overtime")).toBe(30 * 1.5 * 5 * 48);
+  });
+
+  it("offers the paid overtime scenario when a daily rule applies to a salary", () => {
+    const ids = scenariosFor({ rateType: "salary", amount: 1, hoursPerWeek: 40, daysPerWeek: 4, overtimeRule: "daily-8" }).map((s) => s.id);
+    expect(ids).toContain("non-exempt");
+  });
+});
+
+describe("money input formatting", () => {
+  it("tidies amounts into accounting format and leaves other text alone", async () => {
+    const { formatMoneyInput } = await import("@/lib/derive");
+    expect(formatMoneyInput("168000")).toBe("$168,000.00");
+    expect(formatMoneyInput("$72.5")).toBe("$72.50");
+    expect(formatMoneyInput(" 1,234.567 ")).toBe("$1,234.57");
+    expect(formatMoneyInput("$168,000.00")).toBe("$168,000.00");
+    expect(formatMoneyInput("")).toBe("");
+    expect(formatMoneyInput("abc")).toBe("abc");
+    expect(formatMoneyInput("-5")).toBe("-5");
   });
 });
 
