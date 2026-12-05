@@ -68,3 +68,23 @@ test("Your move, Going quiet (respecting staleAfterDays) and this week's intervi
   await expect(page.locator("#going-quiet")).not.toContainText("Sixdayco");
   await expect(page.getByText(/Nobody has gone quiet/)).toBeVisible();
 });
+
+test("metric tiles and Signals summarise the pipeline", async ({ page }) => {
+  await seedLocal(page, doc());
+  await page.goto("/");
+  const metrics = page.getByRole("region", { name: "Pipeline at a glance" });
+  await expect(metrics.getByRole("definition").filter({ hasText: /^4$/ })).toHaveCount(1); // active
+  await expect(metrics).toContainText("1 overdue");
+  await expect(metrics).toContainText("Next: Freshco");
+
+  const signals = page.getByRole("region", { name: "Here’s what deserves your attention." });
+  const items = signals.getByRole("listitem");
+  await expect(items).toHaveCount(3);
+  await expect(items.first()).toContainText("Risk");
+  await expect(items.first()).toContainText("A next step is overdue");
+  await expect(items.first()).toContainText("Overdueco: Reply to recruiter.");
+  await expect(signals).toContainText("Interview in");
+  await expect(signals).toContainText("No AI, and nothing leaves this browser.");
+  await signals.getByRole("link", { name: "Review your move" }).click();
+  await expect(page).toHaveURL(/#your-move$/);
+});

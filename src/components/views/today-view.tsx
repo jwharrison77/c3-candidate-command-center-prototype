@@ -3,12 +3,33 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { differenceInCalendarDays } from "date-fns";
-import { Activity, CalendarCheck, CloudDownload, Hand, Hourglass, MessageSquarePlus, Plus } from "lucide-react";
+import {
+  Activity,
+  CircleCheck,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarCheck,
+  CircleAlert,
+  CloudDownload,
+  Hand,
+  Hourglass,
+  Lightbulb,
+  MessageSquarePlus,
+  Plus,
+  Sparkles,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormatChip, FreshnessBadge, OverdueBadge, Pill } from "@/components/c3/badges";
+import { cn } from "@/lib/utils";
 import {
   EVENT_TYPE_LABELS,
+  computeMetrics,
+  computeSignals,
   computeToday,
+  type Signal,
+  type SignalTone,
   daysQuiet,
   formatDate,
   formatDateTimeWithZone,
@@ -36,12 +57,18 @@ function TodaySection({
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="grid content-start gap-3 rounded-xl border bg-card p-4 scroll-mt-24">
-      <h2 id={`${id}-h`} className="flex items-center gap-2 text-lg font-semibold">
-        <Icon aria-hidden="true" className="size-5" />
+    <section
+      id={id}
+      aria-labelledby={`${id}-h`}
+      className="grid content-start gap-3 rounded-2xl border bg-card p-5 shadow-xs scroll-mt-24"
+    >
+      <h2 id={`${id}-h`} className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
+        <span aria-hidden="true" className="inline-flex size-8 items-center justify-center rounded-lg bg-notice-bg text-insight">
+          <Icon className="size-4" />
+        </span>
         {title}
         {count !== undefined ? (
-          <span className="rounded-full bg-surface px-2 text-sm font-medium text-muted-foreground">
+          <span className="tabular rounded-full bg-surface px-2 text-sm font-medium text-muted-foreground">
             {count}
             <span className="sr-only"> {count === 1 ? "item" : "items"}</span>
           </span>
@@ -58,10 +85,113 @@ function Empty({ children }: { children: ReactNode }) {
 
 function OppLink({ id, company, role }: { id: string; company: string; role: string }) {
   return (
-    <Link href={`/opportunity/?id=${id}`} className="font-medium underline-offset-2 hover:underline">
+    <Link href={`/opportunity/?id=${id}`} className="font-semibold underline-offset-2 hover:underline">
       {company}
       <span className="font-normal text-muted-foreground"> · {role}</span>
     </Link>
+  );
+}
+
+function greeting(now: Date): string {
+  const h = now.getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
+type Trend = "up" | "good" | "warn" | "neutral";
+
+function MetricTile({
+  label,
+  value,
+  note,
+  trend = "neutral",
+}: {
+  label: string;
+  value: string;
+  note: string;
+  trend?: Trend;
+}) {
+  const TrendIcon: LucideIcon | null =
+    trend === "up" ? ArrowUpRight : trend === "good" ? CircleCheck : trend === "warn" ? CircleAlert : null;
+  return (
+    <div className="grid content-start gap-1 rounded-2xl border bg-card p-5 shadow-xs">
+      <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
+      <dd className="tabular text-4xl font-semibold tracking-tight">{value}</dd>
+      <dd
+        className={cn(
+          "flex items-center gap-1 text-sm font-medium",
+          trend === "up" || trend === "good" ? "text-up" : trend === "warn" ? "text-warn" : "text-muted-foreground",
+        )}
+      >
+        {TrendIcon ? <TrendIcon aria-hidden="true" className="size-4 shrink-0" /> : null}
+        <span className="tabular">{note}</span>
+      </dd>
+    </div>
+  );
+}
+
+const SIGNAL_TAGS: Record<SignalTone, { label: string; tone: "stale" | "me" | "win"; icon: LucideIcon }> = {
+  risk: { label: "Risk", tone: "stale", icon: TriangleAlert },
+  attention: { label: "Attention", tone: "me", icon: CircleAlert },
+  opportunity: { label: "Opportunity", tone: "win", icon: Lightbulb },
+};
+
+function SignalsPanel({ signals }: { signals: Signal[] }) {
+  return (
+    <section aria-labelledby="signals-h" className="grid gap-4 rounded-2xl bg-signals-bg p-5 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-sm font-semibold text-insight">
+          <Sparkles aria-hidden="true" className="size-5" />
+          <span>
+            C<sup>3</sup> Signals
+          </span>
+        </p>
+        <span className="tabular rounded-full bg-card px-2.5 py-0.5 text-sm font-medium text-insight">
+          {signals.length} {signals.length === 1 ? "signal" : "signals"}
+        </span>
+      </div>
+      <h2 id="signals-h" className="text-2xl font-semibold tracking-tight md:text-3xl">
+        {signals.length ? "Here\u2019s what deserves your attention." : "All clear for now."}
+      </h2>
+      {signals.length ? (
+        <ul className="grid gap-3">
+          {signals.map((sig) => {
+            const tag = SIGNAL_TAGS[sig.tone];
+            const internal = sig.href.startsWith("#");
+            const linkClass =
+              "inline-flex items-center gap-1 text-sm font-semibold text-insight underline-offset-2 hover:underline";
+            return (
+              <li key={sig.id} className="grid gap-1.5 rounded-xl bg-card p-4 shadow-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Pill tone={tag.tone} icon={tag.icon}>
+                    {tag.label}
+                  </Pill>
+                  <h3 className="font-semibold">{sig.title}</h3>
+                </div>
+                <p className="text-sm">{sig.detail}</p>
+                <p>
+                  {internal ? (
+                    <a href={sig.href} className={linkClass}>
+                      {sig.linkLabel}
+                      <ArrowRight aria-hidden="true" className="size-4" />
+                    </a>
+                  ) : (
+                    <Link href={sig.href} className={linkClass}>
+                      {sig.linkLabel}
+                      <ArrowRight aria-hidden="true" className="size-4" />
+                    </Link>
+                  )}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm">Nothing overdue, nothing gone quiet. Keep adding leads to stay ahead.</p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Worked out from your own pipeline by simple rules. No AI, and nothing leaves this browser.
+      </p>
+    </section>
   );
 }
 
@@ -72,6 +202,9 @@ export function TodayView() {
   if (!doc) return null;
 
   const t = computeToday(doc, now);
+  const m = computeMetrics(doc, now, t);
+  const signals = computeSignals(doc, now, 3, t);
+  const hasData = doc.opportunities.length > 0;
   const opp = (id: string) => doc.opportunities.find((o) => o.id === id);
   const stale = doc.workspace.settings.staleAfterDays;
   const needsBackup =
@@ -81,11 +214,20 @@ export function TodayView() {
 
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Today</h1>
-          <p className="text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-rail p-6 text-rail-fg shadow-sm md:p-8 [&_:focus-visible]:outline-rail-accent">
+        <div className="grid gap-1">
+          <p className="text-sm font-medium text-rail-accent">{greeting(now)}</p>
+          <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">Today</h1>
+          <p className="text-sm text-rail-muted">
             {new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(now)}
+            {hasData ? (
+              <>
+                {" · "}
+                {m.yourMove === 0
+                  ? "Nothing is waiting on you"
+                  : `${m.yourMove} ${m.yourMove === 1 ? "thing is" : "things are"} waiting on you`}
+              </>
+            ) : null}
           </p>
         </div>
         <Button size="lg" onClick={() => openCommand("new-opportunity")}>
@@ -93,6 +235,49 @@ export function TodayView() {
           New opportunity
         </Button>
       </div>
+
+      {hasData ? (
+        <section aria-labelledby="metrics-h">
+          <h2 id="metrics-h" className="sr-only">
+            Pipeline at a glance
+          </h2>
+          <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <MetricTile
+              label="Active opportunities"
+              value={String(m.active)}
+              note={m.addedThisWeek ? `${m.addedThisWeek} added this week` : "None added this week"}
+              trend={m.addedThisWeek ? "up" : "neutral"}
+            />
+            <MetricTile
+              label="Interviews this week"
+              value={String(m.interviewsThisWeek)}
+              note={
+                m.nextInterview
+                  ? `Next: ${m.nextInterview.opportunity?.company ?? "interview"}, ${relativeTime(new Date(m.nextInterview.interview.start))}`
+                  : "None scheduled"
+              }
+            />
+            <MetricTile
+              label="Response rate"
+              value={m.responseRate === null ? "\u2013" : `${m.responseRate}%`}
+              note={
+                m.applied
+                  ? `${m.responded} of ${m.applied} applications reached a screen`
+                  : "No applications sent yet"
+              }
+              trend={m.responseRate !== null && m.responseRate >= 30 ? "up" : "neutral"}
+            />
+            <MetricTile
+              label="Waiting on you"
+              value={String(m.yourMove)}
+              note={m.overdue ? `${m.overdue} overdue` : "Nothing overdue"}
+              trend={m.overdue ? "warn" : "good"}
+            />
+          </dl>
+        </section>
+      ) : null}
+
+      {hasData ? <SignalsPanel signals={signals} /> : null}
 
       {needsBackup ? (
         <aside aria-label="Backup reminder" className="flex flex-wrap items-center gap-3 rounded-lg bg-notice-bg px-4 py-3 text-sm text-notice-fg">
@@ -110,7 +295,7 @@ export function TodayView() {
       ) : null}
 
       {doc.opportunities.length === 0 ? (
-        <section aria-labelledby="welcome-h" className="grid gap-3 rounded-xl border bg-card p-6">
+        <section aria-labelledby="welcome-h" className="grid gap-3 rounded-2xl border bg-card p-6 shadow-xs">
           <h2 id="welcome-h" className="text-lg font-semibold">
             Welcome to <span aria-hidden="true">C³</span><span className="sr-only">C3</span>
           </h2>
