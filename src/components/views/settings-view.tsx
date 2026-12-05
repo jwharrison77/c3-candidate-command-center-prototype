@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Download, Plus, X } from "lucide-react";
+import { Download, Plus } from "lucide-react";
+import { SortableList, arrayMove } from "@/components/c3/sortable-list";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Field, TextInput } from "@/components/c3/field";
@@ -175,16 +176,13 @@ function StageEditor() {
   const usage = (id: string) => doc.opportunities.filter((o) => o.stageId === id).length;
   const save = (next: Stage[], msg: string) => guard((r) => r.updateStages(next), () => msg);
 
-  const moveWithinGroup = (stage: Stage, dir: -1 | 1) => {
-    const group = stages.filter((s) => s.group === stage.group);
-    const i = group.findIndex((s) => s.id === stage.id);
-    const j = i + dir;
-    if (j < 0 || j >= group.length) return;
-    const reordered = [...group];
-    [reordered[i], reordered[j]] = [reordered[j], reordered[i]];
+  const moveWithinGroup = (group: StageGroup, from: number, to: number) => {
+    const members = stages.filter((s) => s.group === group);
+    if (to < 0 || to >= members.length || from === to) return;
+    const reordered = arrayMove(members, from, to);
     // Rebuild in fixed group order so groups never interleave.
-    const next = STAGE_GROUPS.flatMap((g) => (g === stage.group ? reordered : stages.filter((s) => s.group === g)));
-    save(next, `Moved ${stage.name} to position ${j + 1} in ${GROUP_LABELS[stage.group]}`);
+    const next = STAGE_GROUPS.flatMap((g) => (g === group ? reordered : stages.filter((s) => s.group === g)));
+    save(next, `Moved ${members[from].name} to position ${to + 1} of ${members.length} in ${GROUP_LABELS[group]}`);
   };
 
   return (
@@ -194,57 +192,52 @@ function StageEditor() {
         return (
           <fieldset key={g} className="grid min-w-0 gap-2">
             <legend className="mb-1 text-sm font-semibold">{GROUP_LABELS[g]}</legend>
-            <ol className="grid gap-2">
-              {group.map((stage, i) => {
+            <SortableList
+              items={group}
+              listLabel={`${GROUP_LABELS[g]} stages`}
+              getId={(stage) => stage.id}
+              getLabel={(stage) => stage.name}
+              onMove={(from, to) => moveWithinGroup(g, from, to)}
+              getRemove={(stage) =>
+                DEFAULT_IDS.has(stage.id)
+                  ? {}
+                  : {
+                      onRemove: () => save(stages.filter((s) => s.id !== stage.id), `Removed ${stage.name}`),
+                      removeDisabled: usage(stage.id) > 0,
+                    }
+              }
+              renderRow={(stage) => {
                 const used = usage(stage.id);
                 return (
-                  <li key={stage.id} className="grid gap-2 rounded-lg border p-2 sm:grid-cols-[1fr_auto_auto] sm:items-end">
-                    <StageName stage={stage} onCommit={(name) => save(stages.map((s) => (s.id === stage.id ? { ...s, name } : s)), `Renamed stage to ${name}`)} />
-                    <label className="inline-flex min-h-9 items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        className="size-4"
-                        checked={stage.hidden}
-                        disabled={used > 0 && !stage.hidden}
-                        onChange={(e) =>
-                          save(
-                            stages.map((s) => (s.id === stage.id ? { ...s, hidden: e.target.checked } : s)),
-                            `${stage.name} ${e.target.checked ? "hidden" : "shown"}`,
-                          )
-                        }
-                        aria-describedby={used ? `used-${stage.id}` : undefined}
-                      />
-                      Hidden
-                    </label>
-                    <div className="flex gap-1">
-                      <Button type="button" variant="outline" size="icon" disabled={i === 0} onClick={() => moveWithinGroup(stage, -1)} aria-label={`Move ${stage.name} up`}>
-                        <ArrowUp aria-hidden="true" />
-                      </Button>
-                      <Button type="button" variant="outline" size="icon" disabled={i === group.length - 1} onClick={() => moveWithinGroup(stage, 1)} aria-label={`Move ${stage.name} down`}>
-                        <ArrowDown aria-hidden="true" />
-                      </Button>
-                      {!DEFAULT_IDS.has(stage.id) ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          disabled={used > 0}
-                          onClick={() => save(stages.filter((s) => s.id !== stage.id), `Removed ${stage.name}`)}
-                          aria-label={`Remove ${stage.name}`}
-                        >
-                          <X aria-hidden="true" />
-                        </Button>
-                      ) : null}
+                  <div className="grid gap-2">
+                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                      <StageName stage={stage} onCommit={(name) => save(stages.map((s) => (s.id === stage.id ? { ...s, name } : s)), `Renamed stage to ${name}`)} />
+                      <label className="inline-flex min-h-11 items-center gap-2">
+                        <input
+                          type="checkbox"
+                          className="size-5"
+                          checked={stage.hidden}
+                          disabled={used > 0 && !stage.hidden}
+                          onChange={(e) =>
+                            save(
+                              stages.map((s) => (s.id === stage.id ? { ...s, hidden: e.target.checked } : s)),
+                              `${stage.name} ${e.target.checked ? "hidden" : "shown"}`,
+                            )
+                          }
+                          aria-describedby={used ? `used-${stage.id}` : undefined}
+                        />
+                        Hidden
+                      </label>
                     </div>
                     {used ? (
-                      <p id={`used-${stage.id}`} className="text-xs text-muted-foreground sm:col-span-3">
-                        {used} {used === 1 ? "opportunity is" : "opportunities are"} in this stage.
+                      <p id={`used-${stage.id}`} className="text-sm text-muted-foreground">
+                        {used} {used === 1 ? "opportunity is" : "opportunities are"} in this stage, so it can&apos;t be hidden or removed.
                       </p>
                     ) : null}
-                  </li>
+                  </div>
                 );
-              })}
-            </ol>
+              }}
+            />
             <form
               className="flex flex-wrap items-end gap-2"
               onSubmit={(e) => {
@@ -301,34 +294,35 @@ function StageName({ stage, onCommit }: { stage: Stage; onCommit: (name: string)
 }
 
 function RoundsTemplate({ rounds, onSave }: { rounds: string[]; onSave: (r: string[]) => void }) {
-  const [list, setList] = useState(rounds);
+  // Local ids keep rows stable while dragging and editing names.
+  const [list, setList] = useState(() => rounds.map((name) => ({ id: newId(), name })));
   const [newName, setNewName] = useState("");
-  const dirty = list.join("|") !== rounds.join("|");
-  const swap = (i: number, j: number) => {
-    const next = [...list];
-    [next[i], next[j]] = [next[j], next[i]];
-    setList(next);
-  };
+  const names = list.map((r) => r.name);
+  const dirty = names.join("|") !== rounds.join("|");
+  const add = (name: string) => setList([...list, { id: newId(), name }]);
   return (
-    <div className="grid gap-3">
-      <ol className="grid gap-2">
-        {list.map((name, i) => (
-          <li key={`${i}-${list.length}`} className="flex flex-wrap items-end gap-2">
-            <Field label={`Round ${i + 1}`} className="min-w-40 flex-1">
-              {(p) => <TextInput {...p} value={name} onChange={(e) => setList(list.map((n, k) => (k === i ? e.target.value : n)))} />}
-            </Field>
-            <Button type="button" variant="outline" size="icon-lg" disabled={i === 0} onClick={() => swap(i, i - 1)} aria-label={`Move round ${i + 1} up`}>
-              <ArrowUp aria-hidden="true" />
-            </Button>
-            <Button type="button" variant="outline" size="icon-lg" disabled={i === list.length - 1} onClick={() => swap(i, i + 1)} aria-label={`Move round ${i + 1} down`}>
-              <ArrowDown aria-hidden="true" />
-            </Button>
-            <Button type="button" variant="outline" size="icon-lg" onClick={() => setList(list.filter((_, k) => k !== i))} aria-label={`Remove round ${i + 1}`}>
-              <X aria-hidden="true" />
-            </Button>
-          </li>
-        ))}
-      </ol>
+    <div className="grid gap-4">
+      <SortableList
+        items={list}
+        listLabel="default interview rounds"
+        getId={(r) => r.id}
+        getLabel={(r, i) => `Round ${i + 1}, ${r.name || "unnamed"}`}
+        onMove={(from, to) => {
+          if (to >= 0 && to < list.length) setList(arrayMove(list, from, to));
+        }}
+        getRemove={(row) => ({ onRemove: () => setList(list.filter((r) => r.id !== row.id)) })}
+        renderRow={(row, i) => (
+          <Field label={`Round ${i + 1}`}>
+            {(p) => (
+              <TextInput
+                {...p}
+                value={row.name}
+                onChange={(e) => setList(list.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r)))}
+              />
+            )}
+          </Field>
+        )}
+      />
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Add a round" className="min-w-40 flex-1">
           {(p) => (
@@ -339,7 +333,7 @@ function RoundsTemplate({ rounds, onSave }: { rounds: string[]; onSave: (r: stri
               onKeyDown={(e) => {
                 if (e.key === "Enter" && newName.trim()) {
                   e.preventDefault();
-                  setList([...list, newName.trim()]);
+                  add(newName.trim());
                   setNewName("");
                 }
               }}
@@ -352,7 +346,7 @@ function RoundsTemplate({ rounds, onSave }: { rounds: string[]; onSave: (r: stri
           size="lg"
           onClick={() => {
             if (!newName.trim()) return;
-            setList([...list, newName.trim()]);
+            add(newName.trim());
             setNewName("");
           }}
         >
@@ -364,7 +358,7 @@ function RoundsTemplate({ rounds, onSave }: { rounds: string[]; onSave: (r: stri
         <Button
           size="lg"
           disabled={!dirty}
-          onClick={() => onSave(list.map((n) => n.trim()).filter(Boolean))}
+          onClick={() => onSave(names.map((n) => n.trim()).filter(Boolean))}
         >
           Save default rounds
         </Button>

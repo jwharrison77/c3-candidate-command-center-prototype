@@ -3,8 +3,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  ArrowDown,
-  ArrowUp,
   CalendarPlus,
   ExternalLink,
   MessageSquarePlus,
@@ -16,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SortableList, arrayMove } from "@/components/c3/sortable-list";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -402,12 +401,9 @@ function RoundsEditor({ opp, progressLabel }: { opp: Opportunity; progressLabel:
   const save = (next: InterviewRound[], message?: string) =>
     guard((r) => r.setRounds(opp.id, next), message ? () => message : undefined);
 
-  const moveRound = (i: number, dir: -1 | 1) => {
-    const j = i + dir;
-    if (j < 0 || j >= rounds.length) return;
-    const next = [...rounds];
-    [next[i], next[j]] = [next[j], next[i]];
-    save(next, `Moved ${rounds[i].name} to position ${j + 1}`);
+  const moveRound = (from: number, to: number) => {
+    if (to < 0 || to >= rounds.length || from === to) return;
+    save(arrayMove(rounds, from, to), `Moved ${rounds[from].name} to position ${to + 1} of ${rounds.length}`);
   };
 
   return (
@@ -417,11 +413,20 @@ function RoundsEditor({ opp, progressLabel }: { opp: Opportunity; progressLabel:
       action={progressLabel ? <span className="text-sm text-muted-foreground">{progressLabel}</span> : null}
     >
       {rounds.length ? (
-        <ol className="grid gap-2">
-          {rounds.map((round, i) => (
-            <li key={round.id} className="grid gap-2 rounded-lg border p-2 sm:grid-cols-[auto_1fr_auto_auto] sm:items-end">
-              <span className="text-sm font-medium sm:pb-2">Round {i + 1}</span>
-              <RoundName round={round} onCommit={(name) => save(rounds.map((r) => (r.id === round.id ? { ...r, name } : r)), `Renamed round to ${name}`)} />
+        <SortableList
+          items={rounds}
+          listLabel="interview rounds"
+          getId={(r) => r.id}
+          getLabel={(r, i) => `Round ${i + 1}, ${r.name}`}
+          onMove={moveRound}
+          getRemove={(round) => ({ onRemove: () => save(rounds.filter((r) => r.id !== round.id), `Removed ${round.name}`) })}
+          renderRow={(round, i) => (
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
+              <RoundName
+                round={round}
+                label={`Round ${i + 1} name`}
+                onCommit={(name) => save(rounds.map((r) => (r.id === round.id ? { ...r, name } : r)), `Renamed round to ${name}`)}
+              />
               <Field label="Status">
                 {(p) => (
                   <NativeSelect
@@ -442,20 +447,9 @@ function RoundsEditor({ opp, progressLabel }: { opp: Opportunity; progressLabel:
                   </NativeSelect>
                 )}
               </Field>
-              <div className="flex gap-1">
-                <Button type="button" variant="outline" size="icon" disabled={i === 0} onClick={() => moveRound(i, -1)} aria-label={`Move ${round.name} up`}>
-                  <ArrowUp aria-hidden="true" />
-                </Button>
-                <Button type="button" variant="outline" size="icon" disabled={i === rounds.length - 1} onClick={() => moveRound(i, 1)} aria-label={`Move ${round.name} down`}>
-                  <ArrowDown aria-hidden="true" />
-                </Button>
-                <Button type="button" variant="outline" size="icon" onClick={() => save(rounds.filter((r) => r.id !== round.id), `Removed ${round.name}`)} aria-label={`Remove ${round.name}`}>
-                  <X aria-hidden="true" />
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ol>
+            </div>
+          )}
+        />
       ) : (
         <p className="text-sm text-muted-foreground">No rounds yet. Add the steps you expect, like a screen and a panel.</p>
       )}
@@ -481,7 +475,7 @@ function RoundsEditor({ opp, progressLabel }: { opp: Opportunity; progressLabel:
   );
 }
 
-function RoundName({ round, onCommit }: { round: InterviewRound; onCommit: (name: string) => void }) {
+function RoundName({ round, label, onCommit }: { round: InterviewRound; label: string; onCommit: (name: string) => void }) {
   const [name, setName] = useState(round.name);
   const commit = () => {
     const trimmed = name.trim();
@@ -489,7 +483,7 @@ function RoundName({ round, onCommit }: { round: InterviewRound; onCommit: (name
     else if (trimmed !== round.name) onCommit(trimmed);
   };
   return (
-    <Field label="Round name">
+    <Field label={label}>
       {(p) => (
         <TextInput
           {...p}
