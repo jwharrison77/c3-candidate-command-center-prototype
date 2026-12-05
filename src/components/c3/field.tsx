@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronsUpDown } from "lucide-react";
 import { formatMoneyInput } from "@/lib/derive";
 import { cn } from "@/lib/utils";
 
@@ -100,15 +100,22 @@ export function MoneyInput({ value, onValueChange, onBlur, ...props }: Omit<Reac
 }
 
 /**
- * Native select: the most robust option for keyboard and screen reader users.
- * The browser's own arrow sits too close to the edge, so it's replaced with
- * one inset 12px from the right.
+ * Select: a real <select>, so keyboard, screen reader and phone pickers all
+ * work. The arrow sits in its own tile, inset from the edge, that lights up on
+ * hover and focus. In browsers with customizable select (appearance:
+ * base-select) the option list is styled too; see .c3-select in globals.css.
+ * Other browsers keep their own list.
  */
 export function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
   return (
-    <div className={cn("relative min-w-0", className)}>
-      <select {...props} className={cn(controlBase, "h-11 appearance-none pr-10")} />
-      <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+    <div className={cn("c3-select-wrap group relative min-w-0", className)}>
+      <select {...props} className={cn(controlBase, "c3-select h-11 cursor-pointer appearance-none pr-14 hover:border-insight/60")} />
+      <span
+        aria-hidden="true"
+        className="c3-select-tile pointer-events-none absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md bg-muted text-muted-foreground transition-colors group-hover:bg-insight/15 group-hover:text-insight group-focus-within:bg-insight/15 group-focus-within:text-insight"
+      >
+        <ChevronsUpDown className="c3-select-icon size-4" />
+      </span>
     </div>
   );
 }

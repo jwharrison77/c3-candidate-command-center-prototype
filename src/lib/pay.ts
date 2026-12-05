@@ -188,7 +188,7 @@ export function computePay(input: PayInput, assumptions: PayAssumptions = DEFAUL
   if (!(amount >= 0) || !Number.isFinite(amount)) return { ok: false, reason: "The pay amount isn't a number." };
   if (rateType === "contract") {
     if (!input.contractMonths) {
-      return { ok: false, reason: "Add the contract length in months to compare a contract total per year." };
+      return { ok: false, reason: "Add the contract length in months under Compensation to compare a contract total per year." };
     }
     // A contract total is spread over its length and treated like a yearly figure.
     amount = (amount / input.contractMonths) * 12;

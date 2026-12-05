@@ -732,11 +732,11 @@ export function PayView() {
       </section>
 
       {needsPay.length ? (
-        <Card id="needs-pay" title="Missing a pay amount" description="Add pay on the opportunity page to include these.">
+        <Card id="needs-pay" title="Missing a pay amount" description="Select one to add its pay in the Compensation section.">
           <ul className="grid gap-1">
             {needsPay.map(({ opp, reason }) => (
               <li key={opp.id}>
-                <Link href={`/opportunity/?id=${opp.id}`} className="inline-flex min-h-11 items-center gap-1 font-medium text-insight underline-offset-4 hover:underline">
+                <Link href={`/opportunity/?id=${opp.id}#comp-${opp.id}`} className="inline-flex min-h-11 items-center gap-1 font-medium text-insight underline-offset-4 hover:underline">
                   {opp.company}: {opp.roleTitle}
                 </Link>
                 <span className="text-sm text-muted-foreground"> · {reason}</span>
