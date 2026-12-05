@@ -1,0 +1,248 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  CalendarDays,
+  FileText,
+  FlaskConical,
+  KanbanSquare,
+  Search,
+  Settings,
+  Sun,
+  type LucideIcon,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { CommandBar } from "@/components/c3/command-bar";
+import { RecoveryScreen } from "@/components/c3/recovery-screen";
+import { Wordmark } from "@/components/c3/wordmark";
+import { cn } from "@/lib/utils";
+import { isTypingTarget } from "@/lib/hooks";
+import { useC3 } from "@/lib/store/context";
+
+const NAV: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/", label: "Today", icon: Sun },
+  { href: "/pipeline/", label: "Pipeline", icon: KanbanSquare },
+  { href: "/interviews/", label: "Interviews", icon: CalendarDays },
+  { href: "/resumes/", label: "Resumes", icon: FileText },
+  { href: "/settings/", label: "Settings", icon: Settings },
+];
+
+function normalize(path: string | null): string {
+  if (!path) return "/";
+  return path.endsWith("/") ? path : `${path}/`;
+}
+
+function NavLinks({ variant }: { variant: "side" | "bottom" }) {
+  const pathname = normalize(usePathname());
+  return (
+    <ul className={variant === "side" ? "grid gap-1" : "grid grid-cols-5"}>
+      {NAV.map(({ href, label, icon: Icon }) => {
+        const current = href === "/" ? pathname === "/" : pathname.startsWith(href);
+        return (
+          <li key={href}>
+            <Link
+              href={href}
+              aria-current={current ? "page" : undefined}
+              className={cn(
+                "flex items-center rounded-md text-sm font-medium",
+                variant === "side"
+                  ? "min-h-9 gap-2.5 px-3 hover:bg-muted"
+                  : "min-h-14 flex-col justify-center gap-0.5 px-1 text-xs",
+                current
+                  ? variant === "side"
+                    ? "bg-muted text-foreground"
+                    : "text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon aria-hidden="true" className={cn("size-4", variant === "bottom" && "size-5")} />
+              <span className={cn(current && variant === "bottom" && "underline underline-offset-4")}>{label}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function HideCompToggle() {
+  const { repo, state, announce } = useC3();
+  const hide = state?.status === "ready" ? state.doc.workspace.settings.hideComp : false;
+  return (
+    <div className="flex items-center gap-2">
+      <Switch
+        id="hide-comp"
+        checked={hide}
+        disabled={state?.status !== "ready"}
+        onCheckedChange={(on) => {
+          repo?.updateSettings({ hideComp: on });
+          announce(on ? "Compensation hidden" : "Compensation shown");
+        }}
+        aria-keyshortcuts="Shift+H"
+      />
+      <label htmlFor="hide-comp" className="text-sm font-medium whitespace-nowrap">
+        Hide comp
+      </label>
+    </div>
+  );
+}
+
+function DemoBanner() {
+  const { isDemo, resetDemo, exitDemo } = useC3();
+  if (!isDemo) return null;
+  return (
+    <section
+      aria-label="Demo mode"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-notice-bg px-4 py-2 text-sm text-notice-fg"
+    >
+      <p className="flex items-center gap-2 font-medium">
+        <FlaskConical aria-hidden="true" className="size-4" />
+        Demo data. Changes aren&apos;t saved.
+      </p>
+      <div className="flex gap-2">
+        <Button size="sm" variant="outline" onClick={resetDemo}>
+          Reset demo
+        </Button>
+        <Button size="sm" variant="outline" onClick={exitDemo}>
+          Exit demo
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** Polite live region for moves and saves; doubles as a brief visual status toast. */
+function StatusRegion() {
+  const { message } = useC3();
+  const [dismissedId, setDismissedId] = useState<number | null>(null);
+  const visible = !!message && message.id !== dismissedId;
+  useEffect(() => {
+    if (!message) return;
+    const t = window.setTimeout(() => setDismissedId(message.id), 5000);
+    return () => window.clearTimeout(t);
+  }, [message]);
+  return (
+    <div
+      id="app-live-region"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      className={cn(
+        "pointer-events-none fixed inset-x-0 bottom-20 z-50 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground shadow-lg md:bottom-6",
+        !visible && "sr-only",
+      )}
+    >
+      {message ? <span key={message.id}>{message.text}</span> : null}
+    </div>
+  );
+}
+
+function useGlobalShortcuts() {
+  const { openCommand, command, repo, state, announce } = useC3();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        openCommand();
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      // Single-key shortcuts stay quiet while any dialog or menu is open.
+      if (command.open || document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')) return;
+      if (e.key === "n" && !e.shiftKey) {
+        e.preventDefault();
+        openCommand();
+      } else if (e.key === "H" && e.shiftKey && state?.status === "ready") {
+        e.preventDefault();
+        const on = !state.doc.workspace.settings.hideComp;
+        repo?.updateSettings({ hideComp: on });
+        announce(on ? "Compensation hidden" : "Compensation shown");
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [openCommand, command.open, repo, state, announce]);
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const { state, isDemo, openCommand } = useC3();
+  useGlobalShortcuts();
+
+  return (
+    <div className="flex min-h-dvh">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Skip to content
+      </a>
+
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 border-r bg-surface p-4 md:flex">
+        <div className="grid gap-1">
+          <Wordmark />
+          <p className="pl-11 text-xs text-muted-foreground">Your job search, cubed.</p>
+        </div>
+        <nav aria-label="Main">
+          <NavLinks variant="side" />
+        </nav>
+        <p className="mt-auto text-xs text-muted-foreground">
+          Shortcuts: <kbd className="font-mono">N</kbd> quick add, <kbd className="font-mono">Ctrl/⌘ K</kbd> search,{" "}
+          <kbd className="font-mono">Shift H</kbd> hide comp.
+        </p>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2">
+            <Wordmark compact className="md:hidden" />
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => openCommand()}
+              aria-keyshortcuts="N Control+K Meta+K"
+              className="min-w-0 flex-1 justify-start text-muted-foreground sm:max-w-sm"
+            >
+              <Search aria-hidden="true" />
+              <span className="truncate">Quick add or search</span>
+              <kbd aria-hidden="true" className="ml-auto hidden rounded border px-1.5 font-mono text-xs sm:inline">
+                N
+              </kbd>
+            </Button>
+            <div className="ml-auto flex items-center gap-3">
+              {isDemo ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-notice-bg px-2 py-0.5 text-xs font-medium text-notice-fg">
+                  <FlaskConical aria-hidden="true" className="size-3.5" />
+                  Demo mode
+                </span>
+              ) : null}
+              <HideCompToggle />
+            </div>
+          </div>
+          <DemoBanner />
+        </header>
+
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 pt-6 pb-24 outline-none md:px-6 md:pb-10">
+          {state === null ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              Loading your job search…
+            </p>
+          ) : state.status === "corrupt" ? (
+            <RecoveryScreen raw={state.raw} error={state.error} />
+          ) : (
+            children
+          )}
+        </main>
+      </div>
+
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t bg-background md:hidden">
+        <NavLinks variant="bottom" />
+      </nav>
+
+      <CommandBar />
+      <StatusRegion />
+    </div>
+  );
+}

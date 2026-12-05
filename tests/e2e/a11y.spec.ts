@@ -1,0 +1,70 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { buildSeed } from "../../src/lib/seed";
+
+const detailId = buildSeed().opportunities.find((o) => o.company === "Quillfeather Health")!.id;
+const PAGES: [string, string][] = [
+  ["Today", "/?demo=1"],
+  ["Pipeline", "/pipeline/?demo=1"],
+  ["Opportunity detail", `/opportunity/?id=${detailId}&demo=1`],
+  ["Interviews", "/interviews/?demo=1"],
+  ["Resumes", "/resumes/?demo=1"],
+  ["Settings", "/settings/?demo=1"],
+  ["Today (empty)", "/"],
+];
+
+async function seriousViolations(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+    .analyze();
+  return results.violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).slice(0, 5).join(" | ")}`);
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test.describe(`${scheme} theme`, () => {
+    test.use({ colorScheme: scheme });
+
+    for (const [name, url] of PAGES) {
+      test(`${name} has no serious or critical axe violations`, async ({ page }) => {
+        await page.goto(url);
+        await expect(page.locator("main h1")).toBeVisible();
+        await expect(page.locator("html")).toHaveClass(scheme === "dark" ? /dark/ : /^(?!.*dark)/);
+        expect(await seriousViolations(page)).toEqual([]);
+      });
+    }
+
+    test("comp visible, sheet, command bar and dialogs have no serious violations", async ({ page }) => {
+      await page.goto("/pipeline/?demo=1");
+      await expect(page.locator("main h1")).toBeVisible();
+      await page.getByRole("switch", { name: "Hide comp" }).click();
+      await page.getByRole("button", { name: /Prospecting/ }).click();
+      expect(await seriousViolations(page)).toEqual([]);
+      await page.locator("h3 button", { hasText: "Vantafield" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.waitForTimeout(250);
+      expect(await seriousViolations(page)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await page.keyboard.press("n");
+      await expect(page.getByRole("dialog")).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+      await page.keyboard.press("Enter");
+      await expect(page.getByLabel("Company (required)")).toBeVisible();
+      await page.getByRole("button", { name: "Add opportunity" }).click();
+      await expect(page.getByText("Enter the company name.")).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+    });
+  });
+}
+
+test("form errors are tied to their fields", async ({ page }) => {
+  await page.goto("/?demo=1");
+  await page.getByRole("button", { name: "New opportunity" }).click();
+  await page.getByRole("button", { name: "Add opportunity" }).click();
+  const company = page.getByLabel("Company (required)");
+  await expect(company).toHaveAttribute("aria-invalid", "true");
+  await expect(company).toHaveAccessibleDescription("Enter the company name.");
+  await expect(company).toBeFocused();
+});

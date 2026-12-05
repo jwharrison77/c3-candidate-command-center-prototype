@@ -1,3 +1,60 @@
-# C³ — Candidate Command Center
+# C³: Candidate Command Center
 
-Your job search, cubed.
+*Your job search, cubed.*
+
+C³ is a candidate-side job search dashboard: pipeline board, Today view, interviews, resume versions, and a quick-add command bar. Phase 0 is a static site with no server and no accounts.
+
+> **Your data lives only in your browser.** Phase 0 saves everything to this browser's `localStorage` on this device. Nothing is sent anywhere. Clearing site data, switching browsers, or using a private window means starting empty. Use **Settings → Backup → Export JSON** regularly, and keep the file somewhere safe. Today shows a reminder if you haven't exported in 7 days.
+
+## Using it
+
+- **Today**: interviews this week, what's waiting on you ("Your move"), what's gone quiet, and recent activity.
+- **Pipeline**: drag cards between stages, or use **Move to** on any card. With the keyboard, focus a card's drag handle, press Space, use the arrow keys, then press Space again.
+- **Quick add**: press `N` or `Ctrl/⌘ K` to add an opportunity, log an event, schedule an interview, or jump to any opportunity.
+- **Hide comp**: the header toggle or `Shift+H` replaces every compensation value with "Hidden", which helps when screen sharing.
+- **Demo mode**: open `?demo=1` or use the switch in Settings to explore fictional data. Demo mode never writes to storage.
+
+## Local development
+
+Requires Node 22+.
+
+```bash
+npm install
+npm run dev          # http://localhost:3000
+npm run build        # static export to out/
+npm test             # unit tests (vitest)
+npm run e2e          # build, then Playwright end-to-end + axe accessibility tests
+npm run lint
+npm run typecheck
+npm run contrast     # re-measure colour tokens, regenerate docs/a11y-contrast.md
+```
+
+The first Playwright run needs a browser: `npx playwright install chromium`.
+
+To preview the GitHub Pages build locally with its sub-path:
+
+```bash
+NEXT_PUBLIC_BASE_PATH=/c3-candidate-command-center-prototype npm run build
+node scripts/serve-out.mjs 4321 /c3-candidate-command-center-prototype
+# open http://localhost:4321/c3-candidate-command-center-prototype/
+```
+
+## Deploying to GitHub Pages
+
+1. In the repository, go to **Settings → Pages** and set **Source** to **GitHub Actions**.
+2. Push to `main`. The workflow in `.github/workflows/deploy.yml` lints, runs unit tests, builds with `NEXT_PUBLIC_BASE_PATH=/c3-candidate-command-center-prototype`, and deploys `out/`.
+3. The site is served at `https://jwharrison77.github.io/c3-candidate-command-center-prototype/`.
+
+Pull requests run the full test suite, including Playwright and axe, from `.github/workflows/ci.yml`.
+
+## How it's built
+
+- Next.js 16 (App Router) with `output: 'export'`, TypeScript strict, Tailwind CSS v4, shadcn/ui on Radix, dnd-kit, cmdk, zod, date-fns.
+- `src/lib/schema.ts`: data model and zod schemas. Everything is one versioned document (`schemaVersion: 1`), validated on load and on import.
+- `src/lib/store/`: the repository layer. Components never touch storage directly. `storage.ts` is the only module that uses Web Storage, so Phase 1 can replace it with Supabase.
+- If stored data fails validation, C³ shows a recovery screen, offers a download of the raw value, and never overwrites it.
+- Accessibility targets WCAG 2.2 AA. See `docs/a11y-contrast.md` and `tests/e2e/`.
+
+## Privacy
+
+Don't commit real job search data. `*.local.json` and `/data/private/` are git-ignored for exported backups. All demo companies and people are fictional.
