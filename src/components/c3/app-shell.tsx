@@ -8,6 +8,8 @@ import {
   FileText,
   FlaskConical,
   KanbanSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Settings,
   Sun,
@@ -37,6 +39,8 @@ function normalize(path: string | null): string {
 
 function NavLinks({ variant }: { variant: "side" | "bottom" }) {
   const pathname = normalize(usePathname());
+  const { railCollapsed } = useC3();
+  const iconOnly = variant === "side" && railCollapsed;
   return (
     <ul className={variant === "side" ? "grid gap-1" : "grid grid-cols-5"}>
       {NAV.map(({ href, label, icon: Icon }) => {
@@ -46,10 +50,12 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
             <Link
               href={href}
               aria-current={current ? "page" : undefined}
+              // Icon-only rail: the browser tooltip shows the name (the link text stays for screen readers).
+              title={iconOnly ? label : undefined}
               className={cn(
                 "flex items-center font-medium",
                 variant === "side"
-                  ? "relative min-h-11 gap-3 rounded-lg px-3"
+                  ? "relative min-h-11 gap-3 rounded-lg px-3 rail-collapsed:justify-center rail-collapsed:px-0"
                   : "min-h-14 flex-col justify-center gap-0.5 rounded-md px-1 text-sm",
                 variant === "side"
                   ? current
@@ -62,14 +68,42 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
             >
               <Icon
                 aria-hidden="true"
-                className={cn("size-4", variant === "bottom" && "size-5", variant === "bottom" && current && "text-primary")}
+                className={cn("size-4 shrink-0", variant === "bottom" && "size-5", variant === "bottom" && current && "text-primary", variant === "side" && "rail-collapsed:size-5")}
               />
-              <span className={cn(current && variant === "bottom" && "font-semibold underline underline-offset-4")}>{label}</span>
+              <span
+                className={cn(
+                  current && variant === "bottom" && "font-semibold underline underline-offset-4",
+                  variant === "side" && "rail-collapsed:sr-only",
+                )}
+              >
+                {label}
+              </span>
             </Link>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** Collapses the desktop rail to icons, giving the page (and the Pipeline board) more width. */
+function RailToggle() {
+  const { railCollapsed, setRailCollapsed, announce } = useC3();
+  const Icon = railCollapsed ? PanelLeftOpen : PanelLeftClose;
+  const label = railCollapsed ? "Expand Sidebar" : "Collapse Sidebar";
+  return (
+    <button
+      type="button"
+      title={railCollapsed ? label : undefined}
+      onClick={() => {
+        setRailCollapsed(!railCollapsed);
+        announce(railCollapsed ? "Sidebar expanded" : "Sidebar collapsed");
+      }}
+      className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-rail-muted hover:bg-rail-active hover:text-rail-fg rail-collapsed:justify-center rail-collapsed:px-0"
+    >
+      <Icon aria-hidden="true" className="size-5 shrink-0" />
+      <span className="whitespace-nowrap rail-collapsed:sr-only">{label}</span>
+    </button>
   );
 }
 
@@ -185,21 +219,27 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to Content
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-8 bg-rail px-4 py-5 text-rail-fg md:flex [&_:focus-visible]:outline-rail-accent">
+      <aside
+        id="app-rail"
+        className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-8 overflow-hidden bg-rail px-4 py-5 text-rail-fg motion-safe:transition-[width] motion-safe:duration-200 md:flex rail-collapsed:w-[4.5rem] rail-collapsed:px-3 [&_:focus-visible]:outline-rail-accent"
+      >
         <div className="grid gap-1.5">
-          <Wordmark onRail />
-          <p className="pl-[2.875rem] text-sm text-rail-muted">Your job search, cubed.</p>
+          <Wordmark onRail className="rail-collapsed:justify-self-center" />
+          <p className="pl-[2.875rem] text-sm whitespace-nowrap text-rail-muted rail-collapsed:hidden">Your job search, cubed.</p>
         </div>
         <nav aria-label="Main">
           <NavLinks variant="side" />
         </nav>
         <div className="mt-auto grid gap-3 text-sm text-rail-muted">
-          <p>
-            Shortcuts: <kbd className="font-mono text-rail-fg">N</kbd> quick add,{" "}
-            <kbd className="font-mono text-rail-fg">Ctrl/⌘ K</kbd> search, <kbd className="font-mono text-rail-fg">Shift H</kbd>{" "}
-            hide comp.
-          </p>
-          <p className="border-t border-white/15 pt-3">Design inspired by ADP. Not affiliated with ADP.</p>
+          <RailToggle />
+          <div className="grid gap-3 rail-collapsed:hidden">
+            <p>
+              Shortcuts: <kbd className="font-mono text-rail-fg">N</kbd> quick add,{" "}
+              <kbd className="font-mono text-rail-fg">Ctrl/⌘ K</kbd> search, <kbd className="font-mono text-rail-fg">Shift H</kbd>{" "}
+              hide comp.
+            </p>
+            <p className="border-t border-white/15 pt-3">Design inspired by ADP. Not affiliated with ADP.</p>
+          </div>
         </div>
       </aside>
 

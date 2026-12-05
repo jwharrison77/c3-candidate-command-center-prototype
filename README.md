@@ -12,6 +12,7 @@ C³ is a candidate-side job search dashboard: pipeline board, Today view, interv
 - **Pipeline**: drag cards between stages, or use **Move to** on any card. With the keyboard, focus a card's drag handle, press Space, use the arrow keys, then press Space again.
 - **Quick add**: press `N` or `Ctrl/⌘ K` to add an opportunity, log an event, schedule an interview, or jump to any opportunity.
 - **Hide comp**: the header toggle or `Shift+H` replaces every compensation value with "Hidden", which helps when screen sharing.
+- **Collapsible sidebar**: on desktop, **Collapse Sidebar** at the bottom of the navigation rail shrinks it to icons, which gives the Pipeline board more room. The choice is remembered.
 - **Demo mode**: open `?demo=1` or use the switch in Settings to explore fictional data. Demo mode never writes to storage.
 
 ## Local development

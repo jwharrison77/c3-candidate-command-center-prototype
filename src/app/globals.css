@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Collapsed desktop navigation rail; set on <html> before hydration. */
+@custom-variant rail-collapsed (&:where([data-rail="collapsed"] *));
 
 /*
  * Colour tokens. The palette borrows from a reimagined enterprise HCM look

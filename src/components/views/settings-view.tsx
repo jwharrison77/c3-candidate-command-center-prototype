@@ -138,6 +138,10 @@ export function SettingsView() {
           <ImportPanel />
         </div>
       </Card>
+
+      <p className="text-sm text-muted-foreground">
+        C<sup>3</sup> is a personal project. Its design is inspired by ADP, and it is not affiliated with or endorsed by ADP.
+      </p>
     </div>
   );
 }
