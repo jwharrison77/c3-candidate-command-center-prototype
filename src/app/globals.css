@@ -5,6 +5,11 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+ * Colour tokens. The palette borrows from a reimagined enterprise HCM look
+ * (Midnight navigation, a strong red for primary actions, Insight Blue for
+ * interaction, and Teal / Amber / Coral for status). C3 is not affiliated with
+ * ADP; the palette is design inspiration only.
+ *
  * Colour tokens. Every text/background pair used for badges, chips and muted
  * metadata is measured in docs/a11y-contrast.md (WCAG 2.2 AA). If you change a
  * value here, re-run `npm run contrast` and update that doc.
@@ -12,7 +17,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-heading: var(--font-sans);
   --color-ring: var(--ring);
@@ -33,6 +38,14 @@
   --color-card: var(--card);
   --color-brand: var(--brand);
   --color-surface: var(--surface);
+  --color-insight: var(--insight);
+
+  /* Midnight navigation rail and hero band (same in both themes). */
+  --color-rail: var(--rail);
+  --color-rail-fg: var(--rail-fg);
+  --color-rail-muted: var(--rail-muted);
+  --color-rail-active: var(--rail-active);
+  --color-rail-accent: var(--rail-accent);
 
   /* Semantic badge tokens (always paired with an icon and a text label). */
   --color-me-bg: var(--me-bg);
@@ -49,6 +62,9 @@
   --color-chip-fg: var(--chip-fg);
   --color-notice-bg: var(--notice-bg);
   --color-notice-fg: var(--notice-fg);
+  --color-signals-bg: var(--signals-bg);
+  --color-up: var(--up);
+  --color-warn: var(--warn);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -69,81 +85,105 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: #ffffff;
-  --surface: #f4f4f5;
-  --foreground: #18181b;
+  --radius: 0.75rem;
+  /* Canvas page, white cards, Midnight text. */
+  --background: #f3f5f8;
+  --surface: #e8ecf2;
+  --foreground: #14233d;
   --card: #ffffff;
-  --card-foreground: #18181b;
+  --card-foreground: #14233d;
   --popover: #ffffff;
-  --popover-foreground: #18181b;
-  --primary: #18181b;
+  --popover-foreground: #14233d;
+  /* ADP-style red for important primary actions. */
+  --primary: #d0273e;
   --primary-foreground: #ffffff;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #18181b;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --accent: #f4f4f5;
-  --accent-foreground: #18181b;
-  --destructive: #b91c1c;
-  --border: #e4e4e7;
+  --secondary: #e8ecf2;
+  --secondary-foreground: #14233d;
+  --muted: #e8ecf2;
+  --muted-foreground: #4a5770;
+  --accent: #e8ecf2;
+  --accent-foreground: #14233d;
+  --destructive: #b0202f;
+  --border: #d9dfe8;
   /* Form-control boundaries need 3:1 against the page (WCAG 1.4.11). */
-  --input: #71717a;
-  --ring: #2563eb;
-  --brand: #4338ca;
+  --input: #6e7a90;
+  /* Insight Blue: interaction and focus. */
+  --ring: #2a6ac2;
+  --insight: #2563b8;
+  --brand: #c4233a;
 
-  --me-bg: #fef3c7;
-  --me-fg: #78350f;
-  --them-bg: #e0f2fe;
-  --them-fg: #0c4a6e;
-  --stale-bg: #ffe4e6;
-  --stale-fg: #881337;
-  --hold-bg: #ede9fe;
-  --hold-fg: #4c1d95;
-  --win-bg: #dcfce7;
-  --win-fg: #14532d;
-  --chip-bg: #f4f4f5;
-  --chip-fg: #3f3f46;
-  --notice-bg: #eef2ff;
-  --notice-fg: #312e81;
+  --rail: #14233d;
+  --rail-fg: #ffffff;
+  --rail-muted: #b8c3d6;
+  --rail-active: #24395e;
+  --rail-accent: #8fb6ee;
+
+  /* Status tones: Amber = attention, Blue = waiting, Coral = risk, Teal = positive. */
+  --me-bg: #fbefd9;
+  --me-fg: #6e420a;
+  --them-bg: #e2ecfa;
+  --them-fg: #1b4785;
+  --stale-bg: #fbe5e7;
+  --stale-fg: #8a2530;
+  --hold-bg: #e5e9f0;
+  --hold-fg: #364462;
+  --win-bg: #dcf2ee;
+  --win-fg: #0b5a50;
+  --chip-bg: #eef1f5;
+  --chip-fg: #364462;
+  --notice-bg: #e6effb;
+  --notice-fg: #14233d;
+  --signals-bg: #eaf1fb;
+  --up: #0b7a6c;
+  --warn: #a5501a;
 }
 
 .dark {
-  --background: #09090b;
-  --surface: #131316;
-  --foreground: #fafafa;
-  --card: #18181b;
-  --card-foreground: #fafafa;
-  --popover: #18181b;
-  --popover-foreground: #fafafa;
-  --primary: #fafafa;
-  --primary-foreground: #18181b;
-  --secondary: #27272a;
-  --secondary-foreground: #fafafa;
-  --muted: #27272a;
-  --muted-foreground: #a1a1aa;
-  --accent: #27272a;
-  --accent-foreground: #fafafa;
-  --destructive: #f87171;
-  --border: #3f3f46;
-  --input: #8b8b94;
-  --ring: #60a5fa;
-  --brand: #a5b4fc;
+  --background: #0c1422;
+  --surface: #111c2f;
+  --foreground: #f3f5f8;
+  --card: #15213a;
+  --card-foreground: #f3f5f8;
+  --popover: #15213a;
+  --popover-foreground: #f3f5f8;
+  --primary: #d0273e;
+  --primary-foreground: #ffffff;
+  --secondary: #1f2d48;
+  --secondary-foreground: #f3f5f8;
+  --muted: #1f2d48;
+  --muted-foreground: #a9b5c9;
+  --accent: #1f2d48;
+  --accent-foreground: #f3f5f8;
+  --destructive: #f2858f;
+  --border: #2a3a58;
+  --input: #74839d;
+  --ring: #6fa3ec;
+  --insight: #8fb6ee;
+  --brand: #f28a97;
 
-  --me-bg: #451a03;
-  --me-fg: #fde68a;
-  --them-bg: #082f49;
-  --them-fg: #bae6fd;
-  --stale-bg: #4c0519;
-  --stale-fg: #fecdd3;
-  --hold-bg: #2e1065;
-  --hold-fg: #ddd6fe;
-  --win-bg: #052e16;
-  --win-fg: #bbf7d0;
-  --chip-bg: #27272a;
-  --chip-fg: #d4d4d8;
-  --notice-bg: #1e1b4b;
-  --notice-fg: #c7d2fe;
+  --rail: #14233d;
+  --rail-fg: #ffffff;
+  --rail-muted: #b8c3d6;
+  --rail-active: #24395e;
+  --rail-accent: #8fb6ee;
+
+  --me-bg: #3b2a0c;
+  --me-fg: #f5cf8c;
+  --them-bg: #13294b;
+  --them-fg: #b9d3f5;
+  --stale-bg: #3f161b;
+  --stale-fg: #f5bdc2;
+  --hold-bg: #232f45;
+  --hold-fg: #cad2df;
+  --win-bg: #0b3330;
+  --win-fg: #a3e5da;
+  --chip-bg: #22304a;
+  --chip-fg: #cbd3e1;
+  --notice-bg: #172a4c;
+  --notice-fg: #cfdff6;
+  --signals-bg: #142a4a;
+  --up: #5fd1bf;
+  --warn: #f2b06b;
 }
 
 @layer base {
@@ -155,6 +195,10 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* Financial and pipeline metrics line up in columns. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
   }
   /* Visible focus on every interactive element, in both themes. */
   :focus-visible {

@@ -11,46 +11,72 @@ Automated axe checks (`tests/e2e/a11y.spec.ts`) re-verify rendered contrast on e
 
 | Pair | Foreground | Background | Ratio | Needs | Result | Used for |
 | --- | --- | --- | --- | --- | --- | --- |
-| Body text | `#18181b` (foreground) | `#ffffff` (background) | 17.72:1 | 4.5:1 | Pass | Page text |
-| Card text | `#18181b` (card-foreground) | `#ffffff` (card) | 17.72:1 | 4.5:1 | Pass | Card text |
-| Muted text on page | `#52525b` (muted-foreground) | `#ffffff` (background) | 7.73:1 | 4.5:1 | Pass | Metadata, hints, timestamps |
-| Muted text on card | `#52525b` (muted-foreground) | `#ffffff` (card) | 7.73:1 | 4.5:1 | Pass | Card metadata (source, rounds, dates) |
-| Muted text on surface | `#52525b` (muted-foreground) | `#f4f4f5` (surface) | 7.03:1 | 4.5:1 | Pass | Column counts, sidebar text |
-| Muted text on muted | `#52525b` (muted-foreground) | `#f4f4f5` (muted) | 7.03:1 | 4.5:1 | Pass | Text on hovered/selected rows |
-| Badge: Your move | `#78350f` (me-fg) | `#fef3c7` (me-bg) | 8.15:1 | 4.5:1 | Pass | Ball in court = me |
-| Badge: Waiting on them | `#0c4a6e` (them-fg) | `#e0f2fe` (them-bg) | 8.24:1 | 4.5:1 | Pass | Ball in court = them |
-| Badge: N days quiet / Overdue | `#881337` (stale-fg) | `#ffe4e6` (stale-bg) | 7.97:1 | 4.5:1 | Pass | Freshness, overdue |
-| Badge: On hold | `#4c1d95` (hold-fg) | `#ede9fe` (hold-bg) | 9.23:1 | 4.5:1 | Pass | On hold flag |
-| Badge: celebration | `#14532d` (win-fg) | `#dcfce7` (win-bg) | 8.30:1 | 4.5:1 | Pass | Interviewing/Offer celebration |
-| Chip: stage / event type | `#3f3f46` (chip-fg) | `#f4f4f5` (chip-bg) | 9.50:1 | 4.5:1 | Pass | Stage and event chips |
-| Chip: interview format; notices | `#312e81` (notice-fg) | `#eef2ff` (notice-bg) | 10.22:1 | 4.5:1 | Pass | Format chips, demo banner, backup reminder |
-| Primary button | `#ffffff` (primary-foreground) | `#18181b` (primary) | 17.72:1 | 4.5:1 | Pass | Primary actions, status toast |
-| Error text | `#b91c1c` (destructive) | `#ffffff` (background) | 6.47:1 | 4.5:1 | Pass | Form errors |
-| Brand ³ | `#4338ca` (brand) | `#ffffff` (background) | 7.90:1 | 4.5:1 | Pass | Wordmark superscript |
-| Form control border | `#71717a` (input) | `#ffffff` (background) | 4.83:1 | 3:1 | Pass | Inputs, selects, switch track (WCAG 1.4.11) |
-| Focus ring | `#2563eb` (ring) | `#ffffff` (background) | 5.17:1 | 3:1 | Pass | Focus outline (WCAG 1.4.11 / 2.4.7) |
-| Focus ring on card | `#2563eb` (ring) | `#ffffff` (card) | 5.17:1 | 3:1 | Pass | Focus outline inside cards |
+| Body text | `#14233d` (foreground) | `#f3f5f8` (background) | 14.38:1 | 4.5:1 | Pass | Page text |
+| Text on surface | `#14233d` (foreground) | `#e8ecf2` (surface) | 13.24:1 | 4.5:1 | Pass | Board column headings |
+| Card text | `#14233d` (card-foreground) | `#ffffff` (card) | 15.70:1 | 4.5:1 | Pass | Card text |
+| Muted text on page | `#4a5770` (muted-foreground) | `#f3f5f8` (background) | 6.66:1 | 4.5:1 | Pass | Metadata, hints, timestamps |
+| Muted text on card | `#4a5770` (muted-foreground) | `#ffffff` (card) | 7.27:1 | 4.5:1 | Pass | Card metadata (source, rounds, dates) |
+| Muted text on surface | `#4a5770` (muted-foreground) | `#e8ecf2` (surface) | 6.13:1 | 4.5:1 | Pass | Column counts, sidebar text |
+| Muted text on muted | `#4a5770` (muted-foreground) | `#e8ecf2` (muted) | 6.13:1 | 4.5:1 | Pass | Text on hovered/selected rows |
+| Badge: Your move | `#6e420a` (me-fg) | `#fbefd9` (me-bg) | 7.54:1 | 4.5:1 | Pass | Ball in court = me |
+| Badge: Waiting on them | `#1b4785` (them-fg) | `#e2ecfa` (them-bg) | 7.70:1 | 4.5:1 | Pass | Ball in court = them |
+| Badge: N days quiet / Overdue | `#8a2530` (stale-fg) | `#fbe5e7` (stale-bg) | 7.31:1 | 4.5:1 | Pass | Freshness, overdue |
+| Badge: On hold | `#364462` (hold-fg) | `#e5e9f0` (hold-bg) | 7.98:1 | 4.5:1 | Pass | On hold flag |
+| Badge: celebration | `#0b5a50` (win-fg) | `#dcf2ee` (win-bg) | 6.93:1 | 4.5:1 | Pass | Interviewing/Offer celebration |
+| Chip: stage / event type | `#364462` (chip-fg) | `#eef1f5` (chip-bg) | 8.58:1 | 4.5:1 | Pass | Stage and event chips |
+| Chip: interview format; notices | `#14233d` (notice-fg) | `#e6effb` (notice-bg) | 13.54:1 | 4.5:1 | Pass | Format chips, demo banner, backup reminder |
+| Primary button | `#ffffff` (primary-foreground) | `#d0273e` (primary) | 5.20:1 | 4.5:1 | Pass | Primary actions, status toast |
+| Error text | `#b0202f` (destructive) | `#f3f5f8` (background) | 6.22:1 | 4.5:1 | Pass | Form errors |
+| Brand ³ | `#c4233a` (brand) | `#ffffff` (card) | 5.76:1 | 4.5:1 | Pass | Wordmark superscript (mobile header) |
+| Insight Blue link | `#2563b8` (insight) | `#ffffff` (card) | 5.91:1 | 4.5:1 | Pass | Links and accents in cards |
+| Insight Blue on signals | `#2563b8` (insight) | `#eaf1fb` (signals-bg) | 5.20:1 | 4.5:1 | Pass | Signals panel label |
+| Text on signals panel | `#14233d` (foreground) | `#eaf1fb` (signals-bg) | 13.81:1 | 4.5:1 | Pass | Signals panel heading |
+| Muted on signals panel | `#4a5770` (muted-foreground) | `#eaf1fb` (signals-bg) | 6.40:1 | 4.5:1 | Pass | Signals panel footnote |
+| Positive trend | `#0b7a6c` (up) | `#ffffff` (card) | 5.23:1 | 4.5:1 | Pass | Metric tile: favourable change |
+| Attention trend | `#a5501a` (warn) | `#ffffff` (card) | 5.58:1 | 4.5:1 | Pass | Metric tile: needs attention |
+| Rail text | `#ffffff` (rail-fg) | `#14233d` (rail) | 15.70:1 | 4.5:1 | Pass | Navigation rail, hero band |
+| Rail muted text | `#b8c3d6` (rail-muted) | `#14233d` (rail) | 8.83:1 | 4.5:1 | Pass | Rail tagline, inactive nav, hero date |
+| Rail active item | `#ffffff` (rail-fg) | `#24395e` (rail-active) | 11.53:1 | 4.5:1 | Pass | Current page in the rail |
+| Rail accent | `#8fb6ee` (rail-accent) | `#14233d` (rail) | 7.55:1 | 4.5:1 | Pass | Rail current-page marker, hero accent |
+| Focus ring in rail | `#8fb6ee` (rail-accent) | `#14233d` (rail) | 7.55:1 | 3:1 | Pass | Focus outline on the Midnight rail and hero |
+| Primary button on rail | `#ffffff` (primary-foreground) | `#d0273e` (primary) | 5.20:1 | 4.5:1 | Pass | Red button in the hero band |
+| Form control border | `#6e7a90` (input) | `#f3f5f8` (background) | 3.96:1 | 3:1 | Pass | Inputs, selects, switch track (WCAG 1.4.11) |
+| Focus ring | `#2a6ac2` (ring) | `#f3f5f8` (background) | 4.88:1 | 3:1 | Pass | Focus outline (WCAG 1.4.11 / 2.4.7) |
+| Focus ring on card | `#2a6ac2` (ring) | `#ffffff` (card) | 5.33:1 | 3:1 | Pass | Focus outline inside cards |
 
 ## Dark theme
 
 | Pair | Foreground | Background | Ratio | Needs | Result | Used for |
 | --- | --- | --- | --- | --- | --- | --- |
-| Body text | `#fafafa` (foreground) | `#09090b` (background) | 19.06:1 | 4.5:1 | Pass | Page text |
-| Card text | `#fafafa` (card-foreground) | `#18181b` (card) | 16.97:1 | 4.5:1 | Pass | Card text |
-| Muted text on page | `#a1a1aa` (muted-foreground) | `#09090b` (background) | 7.76:1 | 4.5:1 | Pass | Metadata, hints, timestamps |
-| Muted text on card | `#a1a1aa` (muted-foreground) | `#18181b` (card) | 6.91:1 | 4.5:1 | Pass | Card metadata (source, rounds, dates) |
-| Muted text on surface | `#a1a1aa` (muted-foreground) | `#131316` (surface) | 7.24:1 | 4.5:1 | Pass | Column counts, sidebar text |
-| Muted text on muted | `#a1a1aa` (muted-foreground) | `#27272a` (muted) | 5.81:1 | 4.5:1 | Pass | Text on hovered/selected rows |
-| Badge: Your move | `#fde68a` (me-fg) | `#451a03` (me-bg) | 12.03:1 | 4.5:1 | Pass | Ball in court = me |
-| Badge: Waiting on them | `#bae6fd` (them-fg) | `#082f49` (them-bg) | 10.46:1 | 4.5:1 | Pass | Ball in court = them |
-| Badge: N days quiet / Overdue | `#fecdd3` (stale-fg) | `#4c0519` (stale-bg) | 11.08:1 | 4.5:1 | Pass | Freshness, overdue |
-| Badge: On hold | `#ddd6fe` (hold-fg) | `#2e1065` (hold-bg) | 10.97:1 | 4.5:1 | Pass | On hold flag |
-| Badge: celebration | `#bbf7d0` (win-fg) | `#052e16` (win-bg) | 12.30:1 | 4.5:1 | Pass | Interviewing/Offer celebration |
-| Chip: stage / event type | `#d4d4d8` (chip-fg) | `#27272a` (chip-bg) | 10.08:1 | 4.5:1 | Pass | Stage and event chips |
-| Chip: interview format; notices | `#c7d2fe` (notice-fg) | `#1e1b4b` (notice-bg) | 10.72:1 | 4.5:1 | Pass | Format chips, demo banner, backup reminder |
-| Primary button | `#18181b` (primary-foreground) | `#fafafa` (primary) | 16.97:1 | 4.5:1 | Pass | Primary actions, status toast |
-| Error text | `#f87171` (destructive) | `#09090b` (background) | 7.19:1 | 4.5:1 | Pass | Form errors |
-| Brand ³ | `#a5b4fc` (brand) | `#09090b` (background) | 9.98:1 | 4.5:1 | Pass | Wordmark superscript |
-| Form control border | `#8b8b94` (input) | `#09090b` (background) | 5.89:1 | 3:1 | Pass | Inputs, selects, switch track (WCAG 1.4.11) |
-| Focus ring | `#60a5fa` (ring) | `#09090b` (background) | 7.83:1 | 3:1 | Pass | Focus outline (WCAG 1.4.11 / 2.4.7) |
-| Focus ring on card | `#60a5fa` (ring) | `#18181b` (card) | 6.97:1 | 3:1 | Pass | Focus outline inside cards |
+| Body text | `#f3f5f8` (foreground) | `#0c1422` (background) | 16.88:1 | 4.5:1 | Pass | Page text |
+| Text on surface | `#f3f5f8` (foreground) | `#111c2f` (surface) | 15.62:1 | 4.5:1 | Pass | Board column headings |
+| Card text | `#f3f5f8` (card-foreground) | `#15213a` (card) | 14.67:1 | 4.5:1 | Pass | Card text |
+| Muted text on page | `#a9b5c9` (muted-foreground) | `#0c1422` (background) | 8.90:1 | 4.5:1 | Pass | Metadata, hints, timestamps |
+| Muted text on card | `#a9b5c9` (muted-foreground) | `#15213a` (card) | 7.74:1 | 4.5:1 | Pass | Card metadata (source, rounds, dates) |
+| Muted text on surface | `#a9b5c9` (muted-foreground) | `#111c2f` (surface) | 8.24:1 | 4.5:1 | Pass | Column counts, sidebar text |
+| Muted text on muted | `#a9b5c9` (muted-foreground) | `#1f2d48` (muted) | 6.64:1 | 4.5:1 | Pass | Text on hovered/selected rows |
+| Badge: Your move | `#f5cf8c` (me-fg) | `#3b2a0c` (me-bg) | 9.32:1 | 4.5:1 | Pass | Ball in court = me |
+| Badge: Waiting on them | `#b9d3f5` (them-fg) | `#13294b` (them-bg) | 9.47:1 | 4.5:1 | Pass | Ball in court = them |
+| Badge: N days quiet / Overdue | `#f5bdc2` (stale-fg) | `#3f161b` (stale-bg) | 9.64:1 | 4.5:1 | Pass | Freshness, overdue |
+| Badge: On hold | `#cad2df` (hold-fg) | `#232f45` (hold-bg) | 8.82:1 | 4.5:1 | Pass | On hold flag |
+| Badge: celebration | `#a3e5da` (win-fg) | `#0b3330` (win-bg) | 9.66:1 | 4.5:1 | Pass | Interviewing/Offer celebration |
+| Chip: stage / event type | `#cbd3e1` (chip-fg) | `#22304a` (chip-bg) | 8.77:1 | 4.5:1 | Pass | Stage and event chips |
+| Chip: interview format; notices | `#cfdff6` (notice-fg) | `#172a4c` (notice-bg) | 10.56:1 | 4.5:1 | Pass | Format chips, demo banner, backup reminder |
+| Primary button | `#ffffff` (primary-foreground) | `#d0273e` (primary) | 5.20:1 | 4.5:1 | Pass | Primary actions, status toast |
+| Error text | `#f2858f` (destructive) | `#0c1422` (background) | 7.49:1 | 4.5:1 | Pass | Form errors |
+| Brand ³ | `#f28a97` (brand) | `#15213a` (card) | 6.76:1 | 4.5:1 | Pass | Wordmark superscript (mobile header) |
+| Insight Blue link | `#8fb6ee` (insight) | `#15213a` (card) | 7.70:1 | 4.5:1 | Pass | Links and accents in cards |
+| Insight Blue on signals | `#8fb6ee` (insight) | `#142a4a` (signals-bg) | 6.91:1 | 4.5:1 | Pass | Signals panel label |
+| Text on signals panel | `#f3f5f8` (foreground) | `#142a4a` (signals-bg) | 13.17:1 | 4.5:1 | Pass | Signals panel heading |
+| Muted on signals panel | `#a9b5c9` (muted-foreground) | `#142a4a` (signals-bg) | 6.95:1 | 4.5:1 | Pass | Signals panel footnote |
+| Positive trend | `#5fd1bf` (up) | `#15213a` (card) | 8.67:1 | 4.5:1 | Pass | Metric tile: favourable change |
+| Attention trend | `#f2b06b` (warn) | `#15213a` (card) | 8.54:1 | 4.5:1 | Pass | Metric tile: needs attention |
+| Rail text | `#ffffff` (rail-fg) | `#14233d` (rail) | 15.70:1 | 4.5:1 | Pass | Navigation rail, hero band |
+| Rail muted text | `#b8c3d6` (rail-muted) | `#14233d` (rail) | 8.83:1 | 4.5:1 | Pass | Rail tagline, inactive nav, hero date |
+| Rail active item | `#ffffff` (rail-fg) | `#24395e` (rail-active) | 11.53:1 | 4.5:1 | Pass | Current page in the rail |
+| Rail accent | `#8fb6ee` (rail-accent) | `#14233d` (rail) | 7.55:1 | 4.5:1 | Pass | Rail current-page marker, hero accent |
+| Focus ring in rail | `#8fb6ee` (rail-accent) | `#14233d` (rail) | 7.55:1 | 3:1 | Pass | Focus outline on the Midnight rail and hero |
+| Primary button on rail | `#ffffff` (primary-foreground) | `#d0273e` (primary) | 5.20:1 | 4.5:1 | Pass | Red button in the hero band |
+| Form control border | `#74839d` (input) | `#0c1422` (background) | 4.81:1 | 3:1 | Pass | Inputs, selects, switch track (WCAG 1.4.11) |
+| Focus ring | `#6fa3ec` (ring) | `#0c1422` (background) | 7.14:1 | 3:1 | Pass | Focus outline (WCAG 1.4.11 / 2.4.7) |
+| Focus ring on card | `#6fa3ec` (ring) | `#15213a` (card) | 6.20:1 | 3:1 | Pass | Focus outline inside cards |
