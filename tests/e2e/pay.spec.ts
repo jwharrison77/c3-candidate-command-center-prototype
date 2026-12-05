@@ -80,11 +80,11 @@ test("the opportunity page links to Compare Pay and keeps pay details when comp 
   await max.blur();
   await expect(max).toHaveValue("$180,000.00");
 
-  // The dropdown arrow is drawn 12px in from the right edge.
+  // The dropdown arrow sits in a tile 8px in from the right edge, clear of the border.
   const select = page.getByLabel("Rate Type");
   const box = (await select.boundingBox())!;
   const arrow = (await select.locator("xpath=following-sibling::*[1]").boundingBox())!;
-  expect(Math.round(box.x + box.width - (arrow.x + arrow.width))).toBe(12);
+  expect(Math.round(box.x + box.width - (arrow.x + arrow.width))).toBe(8);
   await page.getByRole("button", { name: "Save Compensation" }).click();
   await expect(liveRegion(page)).toHaveText("Compensation saved");
   const comp = JSON.parse((await readStoredDoc(page))!).opportunities.find((o: { id: string }) => o.id === marigold.id).comp;
@@ -93,6 +93,37 @@ test("the opportunity page links to Compare Pay and keeps pay details when comp 
   await page.getByRole("link", { name: "Compare Pay" }).click();
   await expect(page).toHaveURL(new RegExp(`/pay/#pay-${marigold.id}$`));
   await expect(page.locator(`#pay-${marigold.id}`).getByRole("button", { name: "Hide Breakdown" })).toBeVisible();
+});
+
+test("a contract missing its length links to Compensation, where the length can be added", async ({ page }) => {
+  const doc = seedDoc((d) => {
+    const orchard = d.opportunities.find((o) => o.company === "Orchard Line Systems")!;
+    delete orchard.comp!.contractMonths;
+  });
+  await seedLocal(page, doc);
+  const orchard = doc.opportunities.find((o) => o.company === "Orchard Line Systems")!;
+  await page.goto("/pay/");
+  const needs = page.locator("#needs-pay");
+  await expect(needs).toContainText("Add the contract length in months under Compensation");
+  await needs.getByRole("link", { name: /Orchard Line Systems/ }).click();
+
+  await expect(page).toHaveURL(new RegExp(`#comp-${orchard.id}$`));
+  const months = page.getByLabel("Contract Length (Months)");
+  await expect(months).toBeFocused();
+  await months.fill("0");
+  await page.getByRole("button", { name: "Save Compensation" }).click();
+  await expect(page.getByText("Enter the number of months, from 1 to 120, like 6.")).toBeVisible();
+  await months.fill("3");
+  await page.getByRole("button", { name: "Save Compensation" }).click();
+  await expect(liveRegion(page)).toHaveText("Compensation saved");
+  expect(JSON.parse((await readStoredDoc(page))!).opportunities.find((o: { id: string }) => o.id === orchard.id).comp).toMatchObject({ contractMonths: 3, employmentType: "c2c" });
+
+  // Switching to Hourly hides the field and keeps the stored length.
+  await page.getByLabel("Rate Type").selectOption("hourly");
+  await expect(months).toBeHidden();
+
+  await page.goto("/pay/");
+  await expect(page.locator(`#pay-${orchard.id}`)).toBeVisible();
 });
 
 test.describe("phones", () => {

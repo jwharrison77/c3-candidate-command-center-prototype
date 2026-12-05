@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import {
   CalendarPlus,
@@ -730,7 +730,19 @@ function CompSection({ opp }: { opp: Opportunity }) {
   const [pto, setPto] = useState(c?.pto ?? "");
   const [postedRange, setPostedRange] = useState(c?.postedRange ?? "");
   const [source, setSource] = useState(c?.source ?? "");
+  const [contractMonths, setContractMonths] = useState(c?.contractMonths?.toString() ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // A link to #comp-<id> (from Compare Pay) scrolls here, and puts the cursor
+  // in Contract Length when that's what is missing.
+  const sectionId = `comp-${opp.id}`;
+  useEffect(() => {
+    if (hidden || window.location.hash !== `#${sectionId}`) return;
+    requestAnimationFrame(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ block: "start" });
+      document.querySelector<HTMLInputElement>(`[data-comp-focus="${sectionId}"]`)?.focus({ preventScroll: true });
+    });
+  }, [hidden, sectionId]);
 
   if (hidden) {
     return (
@@ -753,6 +765,10 @@ function CompSection({ opp }: { opp: Opportunity }) {
     if (min !== undefined && (Number.isNaN(min) || min < 0)) next.baseMin = "Enter an amount, like $150,000.";
     if (max !== undefined && (Number.isNaN(max) || max < 0)) next.baseMax = "Enter an amount, like $180,000.";
     if (min !== undefined && max !== undefined && min > max) next.baseMax = "The maximum should be at least the minimum.";
+    const months = rateType === "contract" ? num(contractMonths) : opp.comp?.contractMonths;
+    if (rateType === "contract" && months !== undefined && (Number.isNaN(months) || months <= 0 || months > 120)) {
+      next.contractMonths = "Enter the number of months, from 1 to 120, like 6.";
+    }
     setErrors(next);
     if (Object.keys(next).length) return;
     const comp: CompPackage = {
@@ -767,6 +783,7 @@ function CompSection({ opp }: { opp: Opportunity }) {
       pto: pto.trim() || undefined,
       postedRange: postedRange.trim() || undefined,
       source: source.trim() || undefined,
+      contractMonths: months,
     };
     guard((r) => r.setComp(opp.id, comp), () => "Compensation saved");
   };
@@ -788,12 +805,12 @@ function CompSection({ opp }: { opp: Opportunity }) {
       ) : null}
       <form onSubmit={submit} noValidate className="grid gap-5" aria-labelledby={`comp-${opp.id}`}>
         <div className="field-grid grid gap-x-6 gap-y-5 sm:grid-cols-3">
-          <Field label="Rate Type">
+          <Field label="Rate Type" hint={rateType === "contract" ? "Pay for the whole contract. For an hourly contract rate, choose Hourly" : undefined}>
             {(p) => (
               <NativeSelect {...p} value={rateType} onChange={(e) => setRateType(e.target.value as RateType)}>
                 {RATE_TYPES.map((r) => (
                   <option key={r} value={r}>
-                    {r === "salary" ? "Salary (per year)" : r === "hourly" ? "Hourly" : "Contract (total)"}
+                    {r === "salary" ? "Salary (per Year)" : r === "hourly" ? "Hourly" : "Contract (Total)"}
                   </option>
                 ))}
               </NativeSelect>
@@ -805,6 +822,19 @@ function CompSection({ opp }: { opp: Opportunity }) {
           <Field label="Base Maximum" error={errors.baseMax}>
             {(p) => <MoneyInput {...p} value={baseMax} onValueChange={setBaseMax} />}
           </Field>
+          {rateType === "contract" ? (
+            <Field label="Contract Length (Months)" hint="Needed to compare a contract total per year" error={errors.contractMonths}>
+              {(p) => (
+                <TextInput
+                  {...p}
+                  inputMode="decimal"
+                  data-comp-focus={contractMonths ? undefined : sectionId}
+                  value={contractMonths}
+                  onChange={(e) => setContractMonths(e.target.value)}
+                />
+              )}
+            </Field>
+          ) : null}
           <Field label="Bonus">{(p) => <TextInput {...p} value={bonus} onChange={(e) => setBonus(e.target.value)} />}</Field>
           <Field label="Equity">{(p) => <TextInput {...p} value={equity} onChange={(e) => setEquity(e.target.value)} />}</Field>
           <Field label="PTO">{(p) => <TextInput {...p} value={pto} onChange={(e) => setPto(e.target.value)} />}</Field>
