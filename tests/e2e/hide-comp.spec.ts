@@ -43,7 +43,7 @@ test("Hide comp removes every comp value from the DOM", async ({ page }) => {
     await page.getByRole("tab", { name: new RegExp(tab) }).click();
     await expectNoComp(page, `Pipeline / ${tab}`);
   }
-  for (const path of ["/interviews/", "/resumes/", "/settings/"]) {
+  for (const path of ["/interviews/", "/pay/", "/resumes/", "/settings/"]) {
     await page.goto(path);
     await expect(page.locator("main h1")).toBeVisible();
     await expectNoComp(page, path);

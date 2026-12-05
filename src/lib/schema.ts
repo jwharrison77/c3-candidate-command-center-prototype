@@ -48,6 +48,8 @@ export const EVENT_TYPES = [
   "offer",
   "note",
 ] as const;
+/** How the person would be paid: W-2 employee, 1099 contractor, or corp-to-corp. */
+export const EMPLOYMENT_TYPES = ["w2", "1099", "c2c"] as const;
 export const INTERVIEW_FORMATS = ["Phone", "Recorded", "Zoom", "Onsite"] as const;
 export const CONTACT_TYPES = ["recruiter", "hiring_manager", "referrer", "interviewer"] as const;
 export const STAGE_GROUPS = ["prospecting", "active", "placed", "closed"] as const;
@@ -59,6 +61,7 @@ export type ClosedReason = (typeof CLOSED_REASONS)[number];
 export type RoundStatus = (typeof ROUND_STATUSES)[number];
 export type RateType = (typeof RATE_TYPES)[number];
 export type EventType = (typeof EVENT_TYPES)[number];
+export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
 export type InterviewFormat = (typeof INTERVIEW_FORMATS)[number];
 export type ContactType = (typeof CONTACT_TYPES)[number];
 export type StageGroup = (typeof STAGE_GROUPS)[number];
@@ -123,6 +126,67 @@ export const DEFAULT_STAGES: Stage[] = [
 export const DEFAULT_ROUND_NAMES = ["Screening", "Hiring Manager", "Final"];
 
 // ---------------------------------------------------------------------------
+// Pay terms (shared by an opportunity's comp and the person's current pay)
+// ---------------------------------------------------------------------------
+
+/**
+ * Details that turn a posted number into a comparable yearly value (see
+ * lib/pay.ts). All optional: anything left out is filled with a stated
+ * assumption, never silently.
+ */
+const payTerms = {
+  employmentType: z.enum(EMPLOYMENT_TYPES).optional(),
+  /** Exempt from overtime (typical for salaried roles). */
+  exempt: z.boolean().optional(),
+  hoursPerWeek: z.number().positive().max(100).optional(),
+  paidHolidays: z.number().min(0).max(60).optional(),
+  paidTimeOffDays: z.number().min(0).max(120).optional(),
+  /** Health and similar benefits offered at all. */
+  benefitsOffered: z.boolean().optional(),
+  /** What the employer pays toward benefits you'd use, per year. */
+  benefitsValue: z.number().nonnegative().optional(),
+  retirementMatchPercent: z.number().min(0).max(100).optional(),
+  bonusTargetPercent: z.number().min(0).max(1000).optional(),
+};
+
+export const compPackageSchema = z.object({
+  rateType: z.enum(RATE_TYPES),
+  baseMin: z.number().nonnegative().optional(),
+  baseMax: z.number().nonnegative().optional(),
+  bonus: z.string().optional(),
+  equity: z.string().optional(),
+  benefitsNotes: z.string().optional(),
+  pto: z.string().optional(),
+  postedRange: z.string().optional(),
+  source: z.string().optional(),
+  /** Length of a contract, so a contract total can be compared per year. */
+  contractMonths: z.number().positive().max(120).optional(),
+  ...payTerms,
+});
+export type CompPackage = z.infer<typeof compPackageSchema>;
+
+export const currentPaySchema = z.object({
+  rateType: z.enum(["salary", "hourly"]),
+  amount: z.number().nonnegative(),
+  /** e.g. "Acme (most recent)". */
+  label: z.string().optional(),
+  ...payTerms,
+});
+export type CurrentPay = z.infer<typeof currentPaySchema>;
+
+/** The person's own pay baseline and assumptions for Compare Pay. */
+export const payProfileSchema = z.object({
+  current: currentPaySchema.optional(),
+  /** Holidays plus vacation days the person expects to take in a year. */
+  daysOffPerYear: z.number().int().min(0).max(120).default(20),
+  /** Yearly cost to cover health insurance themselves when a job doesn't. 0 when covered elsewhere. */
+  healthCoverageCost: z.number().nonnegative().default(0),
+  /** City and state, for market and tax questions. */
+  homeLocation: z.string().optional(),
+});
+export type PayProfile = z.infer<typeof payProfileSchema>;
+
+// ---------------------------------------------------------------------------
 // Entities
 // ---------------------------------------------------------------------------
 
@@ -136,23 +200,13 @@ export const workspaceSchema = z.object({
     staleAfterDays: z.number().int().min(1).max(365).default(5),
     /** Template for new opportunities' interview rounds (Settings → Interview rounds). */
     defaultRounds: z.array(z.string().trim().min(1)).default(DEFAULT_ROUND_NAMES),
+    /** Compare Pay baseline and assumptions. */
+    pay: payProfileSchema.optional(),
   }),
 });
 export type Workspace = z.infer<typeof workspaceSchema>;
 export type WorkspaceSettings = Workspace["settings"];
 
-export const compPackageSchema = z.object({
-  rateType: z.enum(RATE_TYPES),
-  baseMin: z.number().nonnegative().optional(),
-  baseMax: z.number().nonnegative().optional(),
-  bonus: z.string().optional(),
-  equity: z.string().optional(),
-  benefitsNotes: z.string().optional(),
-  pto: z.string().optional(),
-  postedRange: z.string().optional(),
-  source: z.string().optional(),
-});
-export type CompPackage = z.infer<typeof compPackageSchema>;
 
 export const interviewRoundSchema = z.object({
   id,
