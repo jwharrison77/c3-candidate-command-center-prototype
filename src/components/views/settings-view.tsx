@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Download, Plus } from "lucide-react";
+import Link from "next/link";
+import { Download, Plus, Users } from "lucide-react";
 import { SortableList, arrayMove } from "@/components/c3/sortable-list";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -100,6 +101,14 @@ export function SettingsView() {
         <StaleForm key={settings.staleAfterDays} value={settings.staleAfterDays} onSave={(n) => guard((r) => r.updateSettings({ staleAfterDays: n }), () => `Going quiet threshold set to ${n} days`)} />
       </Card>
 
+      <Card id="workspaces" title="Hiring Team demo" description="A preview of C3 for an internal HR or recruiting team: a hiring dashboard and employee and contractor onboarding, with a fictional company. It doesn't touch your job search data.">
+        <Button asChild variant="outline" size="lg" className="w-fit">
+          <Link href="/team/">
+            <Users aria-hidden="true" />
+            Open Hiring Team Demo
+          </Link>
+        </Button>
+      </Card>
       <Card id="stages" title="Pipeline stages" description="Groups are fixed. Rename, reorder, hide or add stages within each group. Stages that still hold opportunities can't be hidden or removed.">
         <StageEditor />
       </Card>

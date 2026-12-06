@@ -9,6 +9,8 @@ export const STORAGE_KEYS = {
   prefs: "c3.prefs.v1",
   /** sessionStorage: survives reloads in this tab only, so demo mode sticks while you click around. */
   demoSession: "c3.demo",
+  /** sessionStorage: the Hiring Team demo document, kept for this tab only. */
+  teamSession: "c3.team.v1",
 } as const;
 
 /** Raw text persistence for the versioned document. */
@@ -110,6 +112,21 @@ export function writeDemoSession(on: boolean): void {
   if (!ss) return;
   if (on) ss.setItem(STORAGE_KEYS.demoSession, "1");
   else ss.removeItem(STORAGE_KEYS.demoSession);
+}
+
+// ---------------------------------------------------------------------------
+// Hiring Team demo (fictional data, this tab only)
+// ---------------------------------------------------------------------------
+
+export function readTeamSession(): string | null {
+  return safeSessionStorage()?.getItem(STORAGE_KEYS.teamSession) ?? null;
+}
+
+export function writeTeamSession(raw: string | null): void {
+  const ss = safeSessionStorage();
+  if (!ss) return;
+  if (raw === null) ss.removeItem(STORAGE_KEYS.teamSession);
+  else ss.setItem(STORAGE_KEYS.teamSession, raw);
 }
 
 /** Subscribe to changes made to the document in another tab. */

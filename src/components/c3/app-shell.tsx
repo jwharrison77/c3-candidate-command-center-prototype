@@ -4,17 +4,21 @@ import { Suspense, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BriefcaseBusiness,
   CalendarDays,
+  ClipboardCheck,
   Eye,
   EyeOff,
   FileText,
   FlaskConical,
   KanbanSquare,
+  LayoutDashboard,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
   Settings,
   Sun,
+  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -32,7 +36,9 @@ import { useC3 } from "@/lib/store/context";
  * The phone tab bar holds five items at most (six don't fit at 320 to 390px),
  * so Settings moves to a gear in the phone header instead.
  */
-const NAV: { href: string; label: string; icon: LucideIcon; inTabBar: boolean }[] = [
+type NavItem = { href: string; label: string; icon: LucideIcon; inTabBar: boolean; inRail?: boolean };
+
+const NAV: NavItem[] = [
   { href: "/", label: "Today", icon: Sun, inTabBar: true },
   { href: "/pipeline/", label: "Pipeline", icon: KanbanSquare, inTabBar: true },
   { href: "/interviews/", label: "Interviews", icon: CalendarDays, inTabBar: true },
@@ -40,6 +46,21 @@ const NAV: { href: string; label: string; icon: LucideIcon; inTabBar: boolean }[
   { href: "/resumes/", label: "Resumes", icon: FileText, inTabBar: true },
   { href: "/settings/", label: "Settings", icon: Settings, inTabBar: false },
 ];
+
+/**
+ * The Hiring Team demo. On phones the tab bar also links back to the job
+ * search, since the rail's workspace switch isn't shown there.
+ */
+const TEAM_NAV: NavItem[] = [
+  { href: "/team/", label: "Dashboard", icon: LayoutDashboard, inTabBar: true },
+  { href: "/team/onboarding/", label: "Onboarding", icon: ClipboardCheck, inTabBar: true },
+  { href: "/", label: "Job Search", icon: BriefcaseBusiness, inTabBar: true, inRail: false },
+];
+
+/** Pages under /team/ belong to the Hiring Team demo workspace. */
+export function isTeamPath(pathname: string | null): boolean {
+  return normalize(pathname).startsWith("/team/");
+}
 
 function normalize(path: string | null): string {
   if (!path) return "/";
@@ -50,11 +71,14 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
   const pathname = normalize(usePathname());
   const { railCollapsed } = useC3();
   const iconOnly = variant === "side" && railCollapsed;
+  const team = isTeamPath(pathname);
+  const items = (team ? TEAM_NAV : NAV).filter((n) => (variant === "side" ? n.inRail !== false : n.inTabBar));
   return (
     // Phone tabs size to their labels and share the spare width, so "Interviews" fits at 320px.
     <ul className={variant === "side" ? "grid gap-1" : "flex"}>
-      {NAV.filter((n) => variant === "side" || n.inTabBar).map(({ href, label, icon: Icon }) => {
-        const current = href === "/" ? pathname === "/" : pathname.startsWith(href);
+      {items.map(({ href, label, icon: Icon }) => {
+        // "/" and "/team/" are section homes, so they only match exactly.
+        const current = href === "/" || href === "/team/" ? pathname === href : pathname.startsWith(href);
         return (
           <li key={href} className={variant === "bottom" ? "flex-auto" : undefined}>
             <Link
@@ -223,7 +247,10 @@ function StatusRegion() {
 
 function useGlobalShortcuts() {
   const { openCommand, command, repo, state, announce } = useC3();
+  // Quick add, search and Hide Comp act on the job search, so they're off in the Hiring Team demo.
+  const team = isTeamPath(usePathname());
   useEffect(() => {
+    if (team) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -245,11 +272,45 @@ function useGlobalShortcuts() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [openCommand, command.open, repo, state, announce]);
+  }, [team, openCommand, command.open, repo, state, announce]);
+}
+
+/**
+ * Switches between the person's own job search and the Hiring Team demo.
+ * Shown on the desktop rail; phones use the tab bar and the Settings page.
+ */
+function WorkspaceSwitch() {
+  const team = isTeamPath(usePathname());
+  const items = [
+    { href: "/", label: "My Job Search", icon: BriefcaseBusiness, current: !team },
+    { href: "/team/", label: "Hiring Team (Demo)", icon: Users, current: team },
+  ];
+  return (
+    <nav aria-label="Workspace" className="rail-collapsed:hidden">
+      <ul className="grid gap-1 rounded-lg bg-white/5 p-1">
+        {items.map(({ href, label, icon: Icon, current }) => (
+          <li key={href}>
+            <Link
+              href={href}
+              aria-current={current ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center gap-2 rounded-md px-2.5 text-sm font-medium",
+                current ? "bg-rail-active text-rail-fg" : "text-rail-muted hover:bg-rail-active hover:text-rail-fg",
+              )}
+            >
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { state, isDemo, openCommand } = useC3();
+  const team = isTeamPath(usePathname());
   useGlobalShortcuts();
 
   return (
@@ -270,15 +331,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <div className="grid gap-1.5">
           <Wordmark onRail className="rail-collapsed:justify-self-center" />
-          <p className="pl-[2.875rem] text-sm whitespace-nowrap text-rail-muted rail-collapsed:hidden">Your job search, cubed.</p>
+          <p className="pl-[2.875rem] text-sm whitespace-nowrap text-rail-muted rail-collapsed:hidden">
+            {team ? "Hiring, cubed." : "Your job search, cubed."}
+          </p>
         </div>
+        <WorkspaceSwitch />
         <nav aria-label="Main">
           <NavLinks variant="side" />
         </nav>
         <div className="mt-auto grid gap-3 text-sm text-rail-muted">
           <RailToggle />
           <div className="grid gap-3 rail-collapsed:hidden">
-            <p>
+            <p className={team ? "hidden" : undefined}>
               Shortcuts: <kbd className="font-mono text-rail-fg">N</kbd> quick add,{" "}
               <kbd className="font-mono text-rail-fg">Ctrl/⌘ K</kbd> search, <kbd className="font-mono text-rail-fg">Shift H</kbd>{" "}
               hide comp.
@@ -292,39 +356,60 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-40 border-b bg-card/95 shadow-xs backdrop-blur supports-[backdrop-filter]:bg-card/85">
           <div className="flex items-center gap-2 px-4 py-2 md:flex-wrap md:gap-x-3 md:gap-y-2 md:px-6 md:py-2.5">
             <Wordmark compact className="size-11 shrink-0 justify-center md:hidden" />
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={() => openCommand()}
-              aria-keyshortcuts="N Control+K Meta+K"
-              className="min-w-0 flex-1 justify-start rounded-full bg-background text-muted-foreground sm:max-w-md"
-            >
-              <Search aria-hidden="true" />
-              {/* Phones show "Search"; the full name stays for screen readers. */}
-              <span className="truncate">
-                <span className="sr-only sm:not-sr-only">Quick Add or </span>Search
-              </span>
-              <kbd aria-hidden="true" className="ml-auto hidden rounded border px-1.5 font-mono text-sm sm:inline">
-                N
-              </kbd>
-            </Button>
-            <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-3">
-              {isDemo ? (
-                <span className="hidden items-center gap-1 rounded-full md:inline-flex bg-notice-bg px-2 py-0.5 text-sm font-medium text-notice-fg">
-                  <FlaskConical aria-hidden="true" className="size-3.5" />
-                  Demo Mode
+            {team ? (
+              <>
+                <p className="flex min-w-0 flex-1 items-center gap-2 font-semibold">
+                  <Users aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">Hiring Team</span>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-notice-bg px-2 py-0.5 text-sm font-medium text-notice-fg">
+                    <FlaskConical aria-hidden="true" className="size-3.5" />
+                    Demo
+                  </span>
+                </p>
+                <div className="ml-auto flex shrink-0 items-center">
+                  <SettingsLink />
+                </div>
+              </>
+            ) : (
+              <>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => openCommand()}
+                aria-keyshortcuts="N Control+K Meta+K"
+                className="min-w-0 flex-1 justify-start rounded-full bg-background text-muted-foreground sm:max-w-md"
+              >
+                <Search aria-hidden="true" />
+                {/* Phones show "Search"; the full name stays for screen readers. */}
+                <span className="truncate">
+                  <span className="sr-only sm:not-sr-only">Quick Add or </span>Search
                 </span>
-              ) : null}
-              <HideCompToggle />
-              <SettingsLink />
-            </div>
+                <kbd aria-hidden="true" className="ml-auto hidden rounded border px-1.5 font-mono text-sm sm:inline">
+                  N
+                </kbd>
+              </Button>
+              <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-3">
+                {isDemo ? (
+                  <span className="hidden items-center gap-1 rounded-full md:inline-flex bg-notice-bg px-2 py-0.5 text-sm font-medium text-notice-fg">
+                    <FlaskConical aria-hidden="true" className="size-3.5" />
+                    Demo Mode
+                  </span>
+                ) : null}
+                <HideCompToggle />
+                <SettingsLink />
+              </div>
+              </>
+            )}
           </div>
         </header>
         {/* Outside the sticky header, so on phones it scrolls away instead of pinning screen space. */}
-        <DemoBanner />
+        {team ? null : <DemoBanner />}
 
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:px-6 md:pt-8 md:pb-12 xl:px-8">
-          {state === null ? (
+          {team ? (
+            // The Hiring Team demo has its own data, so it doesn't wait on the job search document.
+            children
+          ) : state === null ? (
             <p className="text-sm text-muted-foreground" role="status">
               Loading your job search…
             </p>
