@@ -3,7 +3,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { readTeamSession, writeTeamSession } from "@/lib/store/storage";
 import { createHire, toDateString, type NewHireInput } from "@/lib/team/onboarding";
-import { parseTeamJson, type Hire, type TeamDoc } from "@/lib/team/schema";
+import * as pipeline from "@/lib/team/pipeline";
+import type { HireDetails, MoveResult, NewRequisitionInput } from "@/lib/team/pipeline";
+import { parseTeamJson, type CandidateSource, type CandidateStage, type Hire, type ReqStatus, type Requisition, type TeamDoc } from "@/lib/team/schema";
 import { buildTeamSeed } from "@/lib/team/seed";
 
 /**
@@ -18,13 +20,18 @@ interface TeamContextValue {
   toggleTask: (hireId: string, taskId: string) => { done: boolean; title: string } | null;
   toggleCompliance: (id: string) => { done: boolean; title: string } | null;
   addHire: (input: NewHireInput) => Hire;
+  addRequisition: (input: NewRequisitionInput) => Requisition | null;
+  setReqStatus: (reqId: string, status: Exclude<ReqStatus, "filled">) => void;
+  addOpening: (reqId: string) => void;
+  addCandidate: (requisitionId: string, name: string, source: CandidateSource) => void;
+  moveCandidate: (candidateId: string, to: CandidateStage, details?: HireDetails) => MoveResult;
   reset: () => void;
 }
 
 const TeamContext = createContext<TeamContextValue | null>(null);
 
-function newId(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `hire-${Date.now()}`;
+function newId(prefix = "hire"): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? `${prefix}-${crypto.randomUUID()}` : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 export function TeamProvider({ children }: { children: ReactNode }) {
@@ -79,9 +86,42 @@ export function TeamProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const addRequisition = useCallback(
+    (input: NewRequisitionInput) => {
+      if (!doc) return null;
+      const next = pipeline.addRequisition(doc, input, newId("req"), today);
+      setDoc(next);
+      return next.requisitions[0];
+    },
+    [doc, today],
+  );
+
+  const setReqStatus = useCallback((reqId: string, status: Exclude<ReqStatus, "filled">) => setDoc((d) => (d ? pipeline.setReqStatus(d, reqId, status) : d)), []);
+
+  const addOpening = useCallback((reqId: string) => setDoc((d) => (d ? pipeline.addOpening(d, reqId) : d)), []);
+
+  const addCandidate = useCallback(
+    (requisitionId: string, name: string, source: CandidateSource) =>
+      setDoc((d) => (d ? pipeline.addCandidate(d, { requisitionId, name, source }, newId("cand"), today) : d)),
+    [today],
+  );
+
+  const moveCandidate = useCallback(
+    (candidateId: string, to: CandidateStage, details?: HireDetails): MoveResult => {
+      if (!doc) return { ok: false, error: "The demo is still loading. Try again in a moment." };
+      const result = pipeline.moveCandidate(doc, candidateId, to, today, newId(), details);
+      if (result.ok) setDoc(result.doc);
+      return result;
+    },
+    [doc, today],
+  );
+
   const reset = useCallback(() => setDoc(buildTeamSeed(new Date())), []);
 
-  const value = useMemo(() => ({ doc, today, toggleTask, toggleCompliance, addHire, reset }), [doc, today, toggleTask, toggleCompliance, addHire, reset]);
+  const value = useMemo(
+    () => ({ doc, today, toggleTask, toggleCompliance, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset }),
+    [doc, today, toggleTask, toggleCompliance, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset],
+  );
   return <TeamContext.Provider value={value}>{children}</TeamContext.Provider>;
 }
 

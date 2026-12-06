@@ -1,5 +1,5 @@
 import { daysBetween } from "@/lib/team/onboarding";
-import type { ComplianceItem, Hire, MonthlyStat, OnboardingTask, Requisition, TeamDoc } from "@/lib/team/schema";
+import { PIPELINE_STAGES, type Candidate, type CandidateStage, type ComplianceItem, type Hire, type MonthlyStat, type OnboardingTask, type PipelineStage, type Requisition, type TeamDoc } from "@/lib/team/schema";
 
 /**
  * Hiring Team dashboard numbers. Pure functions of the document and today's
@@ -24,28 +24,79 @@ export type ReqHealth = "overdue" | "at-risk" | "on-track" | "on-hold" | "filled
 
 export const openings = (r: Requisition) => Math.max(0, r.headcount - r.filled);
 
+export type PipelineCounts = Record<PipelineStage, number>;
+
+const emptyCounts = (): PipelineCounts => ({ applied: 0, screening: 0, interviewing: 0, offer: 0 });
+
+/** How many active candidates sit in each stage, for one requisition or several. */
+export function pipelineCounts(candidates: Candidate[], requisitionIds: string | string[]): PipelineCounts {
+  const ids = new Set(typeof requisitionIds === "string" ? [requisitionIds] : requisitionIds);
+  const counts = emptyCounts();
+  for (const c of candidates) {
+    if (ids.has(c.requisitionId) && isActiveStage(c.stage)) counts[c.stage] += 1;
+  }
+  return counts;
+}
+
+export function isActiveStage(stage: CandidateStage): stage is PipelineStage {
+  return (PIPELINE_STAGES as readonly string[]).includes(stage);
+}
+
+export const candidatesFor = (doc: TeamDoc, requisitionId: string) => doc.candidates.filter((c) => c.requisitionId === requisitionId);
+
+/** Days in the current stage. */
+export const daysInStage = (c: Candidate, today: string) => Math.max(0, daysBetween(c.stageChangedAt, today));
+
+/** An active candidate with no movement for this long is flagged as stalled. */
+export const STALLED_DAYS = 10;
+
 /**
  * Past its target start with openings left is overdue. Within three weeks of
  * the target with no offer out is at risk.
  */
-export function reqHealth(r: Requisition, today: string): ReqHealth {
+export function reqHealth(r: Requisition, today: string, offersOut: number): ReqHealth {
   if (r.status === "filled" || openings(r) === 0) return "filled";
   if (r.status === "on-hold") return "on-hold";
   const days = daysBetween(today, r.targetStartDate);
   if (days < 0) return "overdue";
-  if (days <= 21 && r.pipeline.offer === 0) return "at-risk";
+  if (days <= 21 && offersOut === 0) return "at-risk";
   return "on-track";
 }
 
 const HEALTH_ORDER: Record<ReqHealth, number> = { overdue: 0, "at-risk": 1, "on-track": 2, "on-hold": 3, filled: 4 };
 const PRIORITY_ORDER = { critical: 0, high: 1, normal: 2 } as const;
 
-/** Open needs first: worst health, then priority, then oldest. */
-export function hiringNeeds(doc: TeamDoc, today: string): { req: Requisition; health: ReqHealth; daysOpen: number }[] {
-  return doc.requisitions
-    .filter((r) => r.status !== "filled")
-    .map((r) => ({ req: r, health: reqHealth(r, today), daysOpen: daysBetween(r.openedAt, today) }))
-    .sort((a, b) => HEALTH_ORDER[a.health] - HEALTH_ORDER[b.health] || PRIORITY_ORDER[a.req.priority] - PRIORITY_ORDER[b.req.priority] || b.daysOpen - a.daysOpen);
+export interface ReqSummary {
+  req: Requisition;
+  health: ReqHealth;
+  daysOpen: number;
+  counts: PipelineCounts;
+  /** Active candidates (applied through offer). */
+  active: number;
+}
+
+export function reqSummary(doc: TeamDoc, r: Requisition, today: string): ReqSummary {
+  const counts = pipelineCounts(doc.candidates, r.id);
+  return {
+    req: r,
+    health: reqHealth(r, today, counts.offer),
+    daysOpen: daysBetween(r.openedAt, today),
+    counts,
+    active: PIPELINE_STAGES.reduce((s, k) => s + counts[k], 0),
+  };
+}
+
+const byRisk = (a: ReqSummary, b: ReqSummary) =>
+  HEALTH_ORDER[a.health] - HEALTH_ORDER[b.health] || PRIORITY_ORDER[a.req.priority] - PRIORITY_ORDER[b.req.priority] || b.daysOpen - a.daysOpen;
+
+/** Every requisition, worst health first, then priority, then oldest. */
+export function allRequisitions(doc: TeamDoc, today: string): ReqSummary[] {
+  return doc.requisitions.map((r) => reqSummary(doc, r, today)).sort(byRisk);
+}
+
+/** Open needs only (not filled). */
+export function hiringNeeds(doc: TeamDoc, today: string): ReqSummary[] {
+  return allRequisitions(doc, today).filter((s) => s.req.status !== "filled");
 }
 
 // ---------------------------------------------------------------------------
@@ -159,7 +210,7 @@ export interface TeamMetrics {
   startingSoon: number;
   overdueTasks: number;
   overdueCompliance: number;
-  funnel: Record<"applied" | "screening" | "interviewing" | "offer", number>;
+  funnel: PipelineCounts;
 }
 
 export function teamMetrics(doc: TeamDoc, today: string): TeamMetrics {
@@ -167,8 +218,7 @@ export function teamMetrics(doc: TeamDoc, today: string): TeamMetrics {
   const accepted = doc.requisitions.reduce((s, r) => s + r.offersAccepted, 0);
   const declined = doc.requisitions.reduce((s, r) => s + r.offersDeclined, 0);
   const progress = doc.hires.map((h) => hireProgress(h, today));
-  const funnel = { applied: 0, screening: 0, interviewing: 0, offer: 0 };
-  for (const r of open) for (const k of Object.keys(funnel) as (keyof typeof funnel)[]) funnel[k] += r.pipeline[k];
+  const funnel = pipelineCounts(doc.candidates, open.map((r) => r.id));
   const overdueTeam = doc.compliance.filter((c) => dueStatus(c.dueDate, today, !!c.doneAt) === "overdue").length;
   return {
     openReqs: open.length,

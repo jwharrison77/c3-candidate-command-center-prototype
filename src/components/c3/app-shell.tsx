@@ -19,6 +19,7 @@ import {
   Settings,
   Sun,
   Users,
+  UserSearch,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -36,7 +37,9 @@ import { useC3 } from "@/lib/store/context";
  * The phone tab bar holds five items at most (six don't fit at 320 to 390px),
  * so Settings moves to a gear in the phone header instead.
  */
-type NavItem = { href: string; label: string; icon: LucideIcon; inTabBar: boolean; inRail?: boolean };
+/** `also` lists other routes that count as this item, like a detail page. */
+/** `tabLabel` is a shorter name for the phone tab bar, where four labels must fit in 320px. */
+type NavItem = { href: string; label: string; tabLabel?: string; icon: LucideIcon; inTabBar: boolean; inRail?: boolean; also?: string[] };
 
 const NAV: NavItem[] = [
   { href: "/", label: "Today", icon: Sun, inTabBar: true },
@@ -52,7 +55,8 @@ const NAV: NavItem[] = [
  * search, since the rail's workspace switch isn't shown there.
  */
 const TEAM_NAV: NavItem[] = [
-  { href: "/team/", label: "Dashboard", icon: LayoutDashboard, inTabBar: true },
+  { href: "/team/", label: "Dashboard", tabLabel: "Home", icon: LayoutDashboard, inTabBar: true },
+  { href: "/team/requisitions/", label: "Requisitions", icon: UserSearch, inTabBar: true, also: ["/team/requisition/"] },
   { href: "/team/onboarding/", label: "Onboarding", icon: ClipboardCheck, inTabBar: true },
   { href: "/", label: "Job Search", icon: BriefcaseBusiness, inTabBar: true, inRail: false },
 ];
@@ -76,9 +80,10 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
   return (
     // Phone tabs size to their labels and share the spare width, so "Interviews" fits at 320px.
     <ul className={variant === "side" ? "grid gap-1" : "flex"}>
-      {items.map(({ href, label, icon: Icon }) => {
+      {items.map(({ href, label: fullLabel, tabLabel, icon: Icon, also }) => {
+        const label = variant === "bottom" && tabLabel ? tabLabel : fullLabel;
         // "/" and "/team/" are section homes, so they only match exactly.
-        const current = href === "/" || href === "/team/" ? pathname === href : pathname.startsWith(href);
+        const current = href === "/" || href === "/team/" ? pathname === href : [href, ...(also ?? [])].some((h) => pathname.startsWith(h));
         return (
           <li key={href} className={variant === "bottom" ? "flex-auto" : undefined}>
             <Link
@@ -90,7 +95,7 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
                 "flex items-center font-medium",
                 variant === "side"
                   ? "relative min-h-11 gap-3 rounded-lg px-3 rail-collapsed:justify-center rail-collapsed:px-0"
-                  : "min-h-14 flex-col justify-center gap-0.5 rounded-md px-1 text-sm",
+                  : "min-h-14 flex-col justify-center gap-0.5 rounded-md px-1 text-sm whitespace-nowrap",
                 variant === "side"
                   ? current
                     ? "bg-rail-active text-rail-fg before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-rail-accent"
