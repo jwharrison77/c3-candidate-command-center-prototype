@@ -67,6 +67,14 @@
   --color-signals-bg: var(--signals-bg);
   --color-up: var(--up);
   --color-warn: var(--warn);
+  --color-chart-accent: var(--chart-accent);
+  --color-chart-context: var(--chart-context);
+  --color-chart-good: var(--chart-good);
+  --color-chart-warn: var(--chart-warn);
+  --color-chart-risk: var(--chart-risk);
+  --color-chart-neutral: var(--chart-neutral);
+  --color-chart-on-fill: var(--chart-on-fill);
+  --color-chart-on-warn: var(--chart-on-warn);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -138,6 +146,15 @@
   --signals-bg: #eaf1fb;
   --up: #0b7a6c;
   --warn: #a5501a;
+  /* Chart marks. Status fills always ship with an icon and a label (warn is under 3:1 here, by design). */
+  --chart-accent: #2563b8;
+  --chart-context: #c3ccda;
+  --chart-good: #0b7a6c;
+  --chart-warn: #f2a93b;
+  --chart-risk: #c4253a;
+  --chart-neutral: #66728a;
+  --chart-on-fill: #ffffff;
+  --chart-on-warn: #0b1424;
 }
 
 .dark {
@@ -186,6 +203,14 @@
   --signals-bg: #142a4a;
   --up: #5fd1bf;
   --warn: #f2b06b;
+  --chart-accent: #8fb6ee;
+  --chart-context: #34445f;
+  --chart-good: #3fbfa9;
+  --chart-warn: #f5b84f;
+  --chart-risk: #f06b78;
+  --chart-neutral: #8d9bb3;
+  --chart-on-fill: #0b1424;
+  --chart-on-warn: #0b1424;
 }
 
 @layer base {

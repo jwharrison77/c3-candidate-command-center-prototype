@@ -53,6 +53,14 @@ const pairs = [
   ["Form control border", "input", "background", 3, "Inputs, selects, switch track (WCAG 1.4.11)"],
   ["Focus ring", "ring", "background", 3, "Focus outline (WCAG 1.4.11 / 2.4.7)"],
   ["Focus ring on card", "ring", "card", 3, "Focus outline inside cards"],
+  ["Chart: accent mark", "chart-accent", "card", 3, "Bars, lines and the current point in metric charts"],
+  ["Chart: good fill", "chart-good", "card", 3, "On track, done (always with an icon and label)"],
+  ["Chart: risk fill", "chart-risk", "card", 3, "Past target start, overdue (always with an icon and label)"],
+  ["Chart: neutral fill", "chart-neutral", "card", 3, "On hold, due later (always with an icon and label)"],
+  ["Chart: label on good", "chart-on-fill", "chart-good", 4.5, "Share printed inside a segment"],
+  ["Chart: label on risk", "chart-on-fill", "chart-risk", 4.5, "Share printed inside a segment"],
+  ["Chart: label on neutral", "chart-on-fill", "chart-neutral", 4.5, "Share printed inside a segment"],
+  ["Chart: label on warn", "chart-on-warn", "chart-warn", 4.5, "Share printed inside a segment"],
 ];
 
 let fails = 0;

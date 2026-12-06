@@ -2,10 +2,22 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, ClipboardCheck, Hourglass, TriangleAlert } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, ChartColumn, ClipboardCheck, Hourglass, LayoutGrid, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/c3/badges";
 import { CompliancePill, DuePill, formatDay, formatLongDay, SectionCard } from "@/components/team/parts";
+import {
+  AcceptanceMeter,
+  DataTable,
+  HEALTH_PARTS,
+  monthLabel,
+  partsFrom,
+  PipelineBars,
+  pipelineRows,
+  SegmentedBar,
+  SparkTile,
+  TASK_PARTS,
+} from "@/components/team/metric-charts";
 import { ReqCard } from "@/components/team/req-card";
 import { TrendChart } from "@/components/team/trend-chart";
 import { useC3 } from "@/lib/store/context";
@@ -14,7 +26,11 @@ import {
   hiringNeeds,
   PERIOD_LABELS,
   PERIODS,
+  offerTotals,
+  openingsByHealth,
   periodMetrics,
+  taskBuckets,
+  type TeamMetrics,
   STALLED_DAYS,
   stalledCandidates,
   teamMetrics,
@@ -24,7 +40,7 @@ import {
 import { OWNER_LABELS } from "@/lib/team/onboarding";
 import { STAGE_LABELS } from "@/lib/team/pipeline";
 import { canSee, type Role } from "@/lib/team/roles";
-import { PIPELINE_STAGES } from "@/lib/team/schema";
+import { PIPELINE_STAGES, type TeamDoc } from "@/lib/team/schema";
 import { useTeam } from "@/lib/team/store";
 import { cn } from "@/lib/utils";
 
@@ -92,6 +108,8 @@ export function TeamDashboardView() {
   const { announce } = useC3();
   const [period, setPeriod] = useState<Period>("quarter");
   const [showAll, setShowAll] = useState(false);
+  const [view, setView] = useState<"cards" | "graphs">("cards");
+  const [table, setTable] = useState(false);
   if (!doc)
     return (
       <p className="text-sm text-muted-foreground" role="status">
@@ -239,88 +257,132 @@ export function TeamDashboardView() {
               ))}
             </div>
           ) : null}
-        </div>
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {admin ? (
-            <>
-              <Metric label={`Hires, ${PERIOD_LABELS[period]}`} value={String(pm.hires)} {...hiresChange} />
-              <Metric
-                label={`Avg Days to Fill, ${PERIOD_LABELS[period]}`}
-                value={pm.avgDaysToFill === null ? "None" : String(pm.avgDaysToFill)}
-                {...fillChange}
-              />
-              <Metric label="Open Positions" value={String(m.openings)} note={`Across ${m.openReqs} open requisitions`} />
-              <Metric label="Offer Acceptance" value={m.offerAcceptance === null ? "None" : `${m.offerAcceptance}%`} note="Accepted out of offers answered" />
-              <Metric label="Starting in 14 Days" value={String(m.startingSoon)} note="Employees and contractors" />
-              <Metric
-                label="Overdue Onboarding and Compliance"
-                value={String(m.overdueAll)}
-                note={m.overdueCompliance ? `${m.overdueCompliance} with a legal deadline` : "None with a legal deadline"}
-                trend={m.overdueCompliance ? "bad" : "neutral"}
-              />
-            </>
-          ) : null}
-          {yours ? (
-            <>
-              <Metric
-                label="Open Positions"
-                value={String(m.openings)}
-                note={`Across your ${m.openReqs} open ${m.openReqs === 1 ? "requisition" : "requisitions"}`}
-              />
-              <Metric label="In Pipeline" value={String(inPipeline)} note={`${m.funnel.offer} ${m.funnel.offer === 1 ? "offer" : "offers"} out`} />
-              <Metric
-                label="Stalled Candidates"
-                value={String(stalled.length)}
-                note={`No movement in ${STALLED_DAYS} days or more`}
-                trend={stalled.length ? "bad" : "neutral"}
-              />
-            </>
-          ) : null}
-          {viewer.role === "recruiter" ? (
-            <Metric label="Offer Acceptance" value={m.offerAcceptance === null ? "None" : `${m.offerAcceptance}%`} note="Accepted out of offers answered" />
-          ) : null}
-          {viewer.role === "hiring-manager" || viewer.role === "it" ? (
-            <>
-              <Metric
-                label="Starting in 14 Days"
-                value={String(m.startingSoon)}
-                note={viewer.role === "it" ? "Equipment and accounts to get ready" : "Your new hires"}
-              />
-              <Metric
-                label={viewer.role === "it" ? "Overdue IT Tasks" : "Overdue Onboarding Tasks"}
-                value={String(m.overdueTasks)}
-                note={viewer.role === "it" ? "Across every new hire" : "On your new hires' checklists"}
-                trend={m.overdueTasks ? "bad" : "neutral"}
-              />
-            </>
-          ) : null}
-        </dl>
-        {seesReqs ? (
-          <div className="grid gap-2 rounded-lg border bg-card p-4 md:p-5">
-            <h3 className="font-semibold">{yours ? "Pipeline across your open requisitions" : "Pipeline across open requisitions"}</h3>
-            <ol className="flex flex-wrap items-center gap-x-2 gap-y-2">
-              {(["applied", "screening", "interviewing", "offer"] as const).map((k, i) => (
-                <li key={k} className="flex items-center gap-2">
-                  {i > 0 ? <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" /> : null}
-                  <span className="rounded-lg bg-surface px-3 py-2">
-                    <span className="tabular font-semibold">{m.funnel[k]}</span>{" "}
-                    <span className="text-sm text-muted-foreground">
-                      {k === "applied"
-                        ? "Applied"
-                        : k === "screening"
-                          ? "Screening"
-                          : k === "interviewing"
-                            ? "Interviewing"
-                            : m.funnel.offer === 1
-                              ? "Offer"
-                              : "Offers"}
-                    </span>
-                  </span>
-                </li>
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            <div role="group" aria-label="Show metrics as" className="inline-flex rounded-lg bg-muted p-1">
+              {(["cards", "graphs"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  className={cn(
+                    "inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm font-medium",
+                    view === v ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {v === "cards" ? <LayoutGrid aria-hidden="true" className="size-4" /> : <ChartColumn aria-hidden="true" className="size-4" />}
+                  {v === "cards" ? "Cards" : "Graphs"}
+                </button>
               ))}
-            </ol>
+            </div>
+            {view === "graphs" ? (
+              <Button variant="outline" size="lg" aria-pressed={table} onClick={() => setTable((t) => !t)}>
+                {table ? "Show as Graphs" : "Show as Table"}
+              </Button>
+            ) : null}
           </div>
-        ) : null}
+        </div>
+        {view === "graphs" ? (
+          <MetricGraphs
+            doc={doc}
+            today={today}
+            role={viewer.role}
+            period={period}
+            table={table}
+            hires={{ value: String(pm.hires), ...hiresChange }}
+            fill={{ value: pm.avgDaysToFill === null ? "None" : String(pm.avgDaysToFill), ...fillChange }}
+            funnel={m.funnel}
+            yours={yours}
+          />
+        ) : (
+          <>
+            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {admin ? (
+                <>
+                  <Metric label={`Hires, ${PERIOD_LABELS[period]}`} value={String(pm.hires)} {...hiresChange} />
+                  <Metric
+                    label={`Avg Days to Fill, ${PERIOD_LABELS[period]}`}
+                    value={pm.avgDaysToFill === null ? "None" : String(pm.avgDaysToFill)}
+                    {...fillChange}
+                  />
+                  <Metric label="Open Positions" value={String(m.openings)} note={`Across ${m.openReqs} open requisitions`} />
+                  <Metric
+                    label="Offer Acceptance"
+                    value={m.offerAcceptance === null ? "None" : `${m.offerAcceptance}%`}
+                    note="Accepted out of offers answered"
+                  />
+                  <Metric label="Starting in 14 Days" value={String(m.startingSoon)} note="Employees and contractors" />
+                  <Metric
+                    label="Overdue Onboarding and Compliance"
+                    value={String(m.overdueAll)}
+                    note={m.overdueCompliance ? `${m.overdueCompliance} with a legal deadline` : "None with a legal deadline"}
+                    trend={m.overdueCompliance ? "bad" : "neutral"}
+                  />
+                </>
+              ) : null}
+              {yours ? (
+                <>
+                  <Metric
+                    label="Open Positions"
+                    value={String(m.openings)}
+                    note={`Across your ${m.openReqs} open ${m.openReqs === 1 ? "requisition" : "requisitions"}`}
+                  />
+                  <Metric label="In Pipeline" value={String(inPipeline)} note={`${m.funnel.offer} ${m.funnel.offer === 1 ? "offer" : "offers"} out`} />
+                  <Metric
+                    label="Stalled Candidates"
+                    value={String(stalled.length)}
+                    note={`No movement in ${STALLED_DAYS} days or more`}
+                    trend={stalled.length ? "bad" : "neutral"}
+                  />
+                </>
+              ) : null}
+              {viewer.role === "recruiter" ? (
+                <Metric label="Offer Acceptance" value={m.offerAcceptance === null ? "None" : `${m.offerAcceptance}%`} note="Accepted out of offers answered" />
+              ) : null}
+              {viewer.role === "hiring-manager" || viewer.role === "it" ? (
+                <>
+                  <Metric
+                    label="Starting in 14 Days"
+                    value={String(m.startingSoon)}
+                    note={viewer.role === "it" ? "Equipment and accounts to get ready" : "Your new hires"}
+                  />
+                  <Metric
+                    label={viewer.role === "it" ? "Overdue IT Tasks" : "Overdue Onboarding Tasks"}
+                    value={String(m.overdueTasks)}
+                    note={viewer.role === "it" ? "Across every new hire" : "On your new hires' checklists"}
+                    trend={m.overdueTasks ? "bad" : "neutral"}
+                  />
+                </>
+              ) : null}
+            </dl>
+            {seesReqs ? (
+              <div className="grid gap-2 rounded-lg border bg-card p-4 md:p-5">
+                <h3 className="font-semibold">{yours ? "Pipeline across your open requisitions" : "Pipeline across open requisitions"}</h3>
+                <ol className="flex flex-wrap items-center gap-x-2 gap-y-2">
+                  {(["applied", "screening", "interviewing", "offer"] as const).map((k, i) => (
+                    <li key={k} className="flex items-center gap-2">
+                      {i > 0 ? <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" /> : null}
+                      <span className="rounded-lg bg-surface px-3 py-2">
+                        <span className="tabular font-semibold">{m.funnel[k]}</span>{" "}
+                        <span className="text-sm text-muted-foreground">
+                          {k === "applied"
+                            ? "Applied"
+                            : k === "screening"
+                              ? "Screening"
+                              : k === "interviewing"
+                                ? "Interviewing"
+                                : m.funnel.offer === 1
+                                  ? "Offer"
+                                  : "Offers"}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : null}
+          </>
+        )}
       </section>
 
       {seesReqs ? (
@@ -383,6 +445,115 @@ export function TeamDashboardView() {
             ))}
           </ul>
         </SectionCard>
+      ) : null}
+    </div>
+  );
+}
+
+const PERIOD_MONTH_COUNT: Record<Period, number> = { month: 1, quarter: 3, year: 12 };
+
+type Change = { value: string; note: string; trend: "good" | "bad" | "neutral"; direction?: "up" | "down" };
+
+/** The metrics as charts, following the role like the cards do. */
+function MetricGraphs({
+  doc,
+  today,
+  role,
+  period,
+  table,
+  hires,
+  fill,
+  funnel,
+  yours,
+}: {
+  doc: TeamDoc;
+  today: string;
+  role: Role;
+  period: Period;
+  table: boolean;
+  hires: Change;
+  fill: Change;
+  funnel: TeamMetrics["funnel"];
+  yours: boolean;
+}) {
+  const admin = role === "hr-admin";
+  const showReqs = role !== "it";
+  const showTasks = role !== "recruiter";
+  const showOffers = admin || role === "recruiter";
+  const health = partsFrom(openingsByHealth(doc, today), HEALTH_PARTS);
+  const tasks = partsFrom(taskBuckets(doc, today), TASK_PARTS);
+  const offers = offerTotals(doc);
+  const pipelineTitle = yours ? "Pipeline across your open requisitions" : "Pipeline across open requisitions";
+  const tasksTitle = role === "it" ? "IT tasks" : role === "hiring-manager" ? "Your new hires' onboarding tasks" : "Onboarding tasks";
+
+  if (table) {
+    return (
+      <div className="grid gap-3 lg:grid-cols-2">
+        {admin ? (
+          <DataTable
+            caption="Hires and average days to fill, by month"
+            head={["Month", "Hires", "Avg Days to Fill"]}
+            rows={doc.history.map((h) => [monthLabel(h.month), h.hires, h.avgDaysToFill])}
+          />
+        ) : null}
+        {showReqs ? <DataTable caption="Open positions by health" head={["Health", "Open Positions"]} rows={health.map((p) => [p.label, p.value])} /> : null}
+        {showReqs ? (
+          <DataTable
+            caption={pipelineTitle}
+            head={["Stage", "Candidates", "Share of Previous"]}
+            rows={pipelineRows(funnel).map((r) => [r.name, r.value, r.conversion === null ? "Start" : `${r.conversion}%`])}
+          />
+        ) : null}
+        {showOffers ? (
+          <DataTable
+            caption="Offer acceptance"
+            head={["Offers", "Count"]}
+            rows={[
+              ["Accepted", offers.accepted],
+              ["Declined", offers.declined],
+            ]}
+          />
+        ) : null}
+        {showTasks ? <DataTable caption={tasksTitle} head={["Status", "Tasks"]} rows={tasks.map((p) => [p.label, p.value])} /> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {admin ? (
+        <>
+          <SparkTile
+            title={`Hires, ${PERIOD_LABELS[period]}`}
+            {...hires}
+            history={doc.history}
+            measure="hires"
+            highlight={PERIOD_MONTH_COUNT[period]}
+            unit="hires"
+          />
+          <SparkTile
+            title={`Avg days to fill, ${PERIOD_LABELS[period]}`}
+            {...fill}
+            history={doc.history}
+            measure="avgDaysToFill"
+            highlight={PERIOD_MONTH_COUNT[period]}
+            unit="days"
+          />
+        </>
+      ) : null}
+      {showOffers ? <AcceptanceMeter {...offers} /> : null}
+      {showReqs ? (
+        <SegmentedBar title="Open positions by health" parts={health} unit={["open position", "open positions"]} empty="No open positions right now." />
+      ) : null}
+      {showReqs ? <PipelineBars funnel={funnel} title={pipelineTitle} /> : null}
+      {showTasks ? (
+        <SegmentedBar
+          title={tasksTitle}
+          subtitle="Across every checklist in this view"
+          parts={tasks}
+          unit={["task", "tasks"]}
+          empty="No onboarding tasks in this view."
+        />
       ) : null}
     </div>
   );
