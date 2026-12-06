@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -32,6 +32,7 @@ import { Wordmark } from "@/components/c3/wordmark";
 import { cn } from "@/lib/utils";
 import { isTypingTarget } from "@/lib/hooks";
 import { useC3 } from "@/lib/store/context";
+import { canSee, readViewer, serverViewer, subscribeViewer, type Area } from "@/lib/team/roles";
 
 /**
  * The phone tab bar holds five items at most (six don't fit at 320 to 390px),
@@ -39,7 +40,7 @@ import { useC3 } from "@/lib/store/context";
  */
 /** `also` lists other routes that count as this item, like a detail page. */
 /** `tabLabel` is a shorter name for the phone tab bar, where four labels must fit in 320px. */
-type NavItem = { href: string; label: string; tabLabel?: string; icon: LucideIcon; inTabBar: boolean; inRail?: boolean; also?: string[] };
+type NavItem = { href: string; label: string; tabLabel?: string; icon: LucideIcon; inTabBar: boolean; inRail?: boolean; also?: string[]; area?: Area };
 
 const NAV: NavItem[] = [
   { href: "/", label: "Today", icon: Sun, inTabBar: true },
@@ -56,8 +57,8 @@ const NAV: NavItem[] = [
  */
 const TEAM_NAV: NavItem[] = [
   { href: "/team/", label: "Dashboard", tabLabel: "Home", icon: LayoutDashboard, inTabBar: true },
-  { href: "/team/requisitions/", label: "Requisitions", icon: UserSearch, inTabBar: true, also: ["/team/requisition/"] },
-  { href: "/team/onboarding/", label: "Onboarding", icon: ClipboardCheck, inTabBar: true },
+  { href: "/team/requisitions/", label: "Requisitions", icon: UserSearch, inTabBar: true, also: ["/team/requisition/"], area: "requisitions" },
+  { href: "/team/onboarding/", label: "Onboarding", icon: ClipboardCheck, inTabBar: true, area: "onboarding" },
   { href: "/", label: "Job Search", icon: BriefcaseBusiness, inTabBar: true, inRail: false },
 ];
 
@@ -76,7 +77,9 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
   const { railCollapsed } = useC3();
   const iconOnly = variant === "side" && railCollapsed;
   const team = isTeamPath(pathname);
-  const items = (team ? TEAM_NAV : NAV).filter((n) => (variant === "side" ? n.inRail !== false : n.inTabBar));
+  const viewer = useSyncExternalStore(subscribeViewer, readViewer, serverViewer);
+  // Team nav follows the role: a page the role can't open isn't offered.
+  const items = (team ? TEAM_NAV.filter((n) => !n.area || canSee(viewer, n.area)) : NAV).filter((n) => (variant === "side" ? n.inRail !== false : n.inTabBar));
   return (
     // Phone tabs size to their labels and share the spare width, so "Interviews" fits at 320px.
     <ul className={variant === "side" ? "grid gap-1" : "flex"}>

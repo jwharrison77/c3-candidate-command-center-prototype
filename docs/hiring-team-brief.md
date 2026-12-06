@@ -28,6 +28,7 @@ At a mid-size employer, the people who hire and onboard track their work across 
 - **Onboarding:** a checklist per new hire, from signed offer to the 90-day review, with deadlines calculated from the start date. **Employees and contractors get different checklists**:
   - Employees: Form I-9 (Section 1 by day 1, Section 2 within 3 business days), Form W-4, state forms, benefits, and the state new-hire report.
   - Contractors: a worker classification review, Form W-9 for 1099-NEC reporting, a contract and insurance, and access with an end date. No I-9 or W-4.
+- **A view per role:** switch between HR Admin, Recruiter, Hiring Manager and IT to see what each person would see. Recruiters get their own requisitions and a list of stalled candidates. Hiring managers see their requisitions read only and their new hires' checklists, and can check off only the tasks they own. IT sees equipment and access tasks for every new hire. Pages a role doesn't use are left out of its navigation.
 - **Compliance calendar:** team-wide dates like the quarterly I-9 self-audit, W-2 and 1099-NEC deadlines, and the EEO-1 report.
 
 ## How we'd measure success
@@ -49,7 +50,7 @@ Built first, because it carries the most risk or the most daily use:
 
 Deliberately left out of the prototype, with reasons:
 
-- **Multiple users, roles and audit logs.** These are essential in production but need a server, sign-in and secure storage. The prototype keeps fictional data in one browser tab.
+- **Sign-in, enforced permissions and audit logs.** The prototype previews role-based views, but anyone can switch roles, and the limits are applied in the browser only. Production needs sign-in, permissions checked on the server, and a log of who changed what. The prototype keeps fictional data in one browser tab.
 - **Integrations with the ATS, HR system and payroll.** In production, requisitions, hires and pipeline counts would sync from those systems instead of being entered twice.
 - **Full applicant tracking.** The pipelines track stage and time in stage only: no resumes, interview feedback or scorecards. In production those would stay in the ATS, and the pipeline would sync from it.
 
@@ -61,6 +62,5 @@ Deliberately left out of the prototype, with reasons:
 
 ## Next steps
 
-1. Roles: an HR admin view, a hiring manager view (just their hires), and an IT view (just equipment and access).
-2. Rules per state for new-hire reporting and required training, with the source and date of each rule shown.
-3. Monthly and yearly reports for HR leaders, exportable for audits.
+1. Rules per state for new-hire reporting and required training, with the source and date of each rule shown.
+2. Monthly and yearly reports for HR leaders, exportable for audits.

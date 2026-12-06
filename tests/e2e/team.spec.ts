@@ -144,6 +144,74 @@ test("the requisitions list filters, and a new requisition opens its empty pipel
   await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
 });
 
+test.describe("roles", () => {
+  const roleBar = (page: import("@playwright/test").Page) => page.getByRole("region", { name: /^Viewing as/ });
+
+  test("a recruiter sees only their requisitions and pipelines", async ({ page }) => {
+    await page.goto("/team/");
+    await roleBar(page).getByLabel("Role").selectOption("recruiter");
+    await expect(liveRegion(page)).toHaveText("Viewing as Recruiter: Ava Lindqvist");
+    await roleBar(page).getByLabel("Recruiter", { exact: true }).selectOption("Milo Vance");
+    await expect(roleBar(page)).toContainText("Viewing as Recruiter: Milo Vance");
+
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await expect(nav.getByRole("link", { name: "Requisitions" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Onboarding" })).toHaveCount(0);
+    await expect(page.locator("#stalled")).toBeVisible();
+    await expect(page.locator("#attention")).toHaveCount(0);
+    await expect(page.locator("#compliance")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Your requisitions" })).toBeVisible();
+
+    await page.goto("/team/requisitions/");
+    await expect(page.getByRole("list", { name: "Requisitions" }).getByRole("listitem")).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "New Requisition" })).toBeVisible();
+
+    // Someone else's requisition, and a page this role doesn't use.
+    await page.goto("/team/requisition/?id=req-hris");
+    await expect(page.getByRole("heading", { level: 1, name: "Not in your requisitions" })).toBeVisible();
+    await page.goto("/team/onboarding/");
+    await expect(page.getByRole("heading", { level: 1, name: "Not part of the Recruiter view" })).toBeVisible();
+  });
+
+  test("a hiring manager sees their new hires, checks off only their own tasks, and can't move candidates", async ({ page }) => {
+    await page.goto("/team/onboarding/");
+    await roleBar(page).getByLabel("Role").selectOption("hiring-manager");
+    await roleBar(page).getByLabel("Hiring Manager", { exact: true }).selectOption("Lena Fairbanks");
+    await expect(page.locator("li[id^=hire-]")).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Add New Hire" })).toHaveCount(0);
+
+    const jordan = page.locator("#hire-hire-jordan");
+    await jordan.getByRole("button", { name: "Show Checklist" }).click();
+    await expect(jordan.getByRole("checkbox", { name: /Form I-9 Section 2 verified/ })).toBeDisabled();
+    await expect(jordan.getByRole("checkbox", { name: /30-day check-in/ })).toBeEnabled();
+    await expect(jordan).toContainText("HR (View Only)");
+
+    await page.goto("/team/requisition/?id=req-csr");
+    await expect(page.getByText(/Read only: the recruiter moves candidates/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /to another stage/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add Candidate" })).toHaveCount(0);
+  });
+
+  test("IT sees only equipment and access tasks", async ({ page }) => {
+    await page.goto("/team/");
+    await roleBar(page).getByLabel("Role").selectOption("it");
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Requisitions" })).toHaveCount(0);
+    await expect(page.locator("#needs")).toHaveCount(0);
+    const items = page.locator("#attention li");
+    await expect(items.first()).toBeVisible();
+    for (const text of await items.allTextContents()) expect(text).toContain("· IT ·");
+
+    await page.goto("/team/onboarding/");
+    await expect(page.locator("#why")).toHaveCount(0);
+    await page.getByRole("button", { name: "Show Checklist" }).first().click();
+    await expect(page.locator("li[id^=hire-] input[type=checkbox]:disabled")).toHaveCount(0);
+
+    // The choice is kept for the tab.
+    await page.reload();
+    await expect(roleBar(page)).toContainText("Viewing as IT");
+  });
+});
+
 test("the workspace switch moves between the job search and the demo, without touching job search data", async ({ page }) => {
   const doc = seedDoc();
   await seedLocal(page, doc);

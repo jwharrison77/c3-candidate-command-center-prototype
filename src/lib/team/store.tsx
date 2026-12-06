@@ -1,11 +1,12 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { readTeamSession, writeTeamSession } from "@/lib/store/storage";
 import { createHire, toDateString, type NewHireInput } from "@/lib/team/onboarding";
 import * as pipeline from "@/lib/team/pipeline";
 import type { HireDetails, MoveResult, NewRequisitionInput } from "@/lib/team/pipeline";
 import { parseTeamJson, type CandidateSource, type CandidateStage, type Hire, type ReqStatus, type Requisition, type TeamDoc } from "@/lib/team/schema";
+import { readViewer, resolveViewer, scopeDoc, serverViewer, subscribeViewer, writeViewer, type Viewer } from "@/lib/team/roles";
 import { buildTeamSeed } from "@/lib/team/seed";
 
 /**
@@ -15,7 +16,12 @@ import { buildTeamSeed } from "@/lib/team/seed";
  */
 
 interface TeamContextValue {
+  /** The document as the current role sees it. Views read this. */
   doc: TeamDoc | null;
+  /** Everything, regardless of role: for telling "not found" from "not in your view". */
+  fullDoc: TeamDoc | null;
+  viewer: Viewer;
+  setViewer: (v: Viewer) => void;
   today: string;
   toggleTask: (hireId: string, taskId: string) => { done: boolean; title: string } | null;
   toggleCompliance: (id: string) => { done: boolean; title: string } | null;
@@ -118,9 +124,14 @@ export function TeamProvider({ children }: { children: ReactNode }) {
 
   const reset = useCallback(() => setDoc(buildTeamSeed(new Date())), []);
 
+  const storedViewer = useSyncExternalStore(subscribeViewer, readViewer, serverViewer);
+  const viewer = useMemo(() => (doc ? resolveViewer(doc, storedViewer) : storedViewer), [doc, storedViewer]);
+  const scoped = useMemo(() => (doc ? scopeDoc(doc, viewer) : null), [doc, viewer]);
+  const setViewer = useCallback((v: Viewer) => writeViewer(v), []);
+
   const value = useMemo(
-    () => ({ doc, today, toggleTask, toggleCompliance, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset }),
-    [doc, today, toggleTask, toggleCompliance, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset],
+    () => ({ doc: scoped, fullDoc: doc, viewer, setViewer, today, toggleTask, toggleCompliance, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset }),
+    [scoped, doc, viewer, setViewer, today, toggleTask, toggleCompliance, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset],
   );
   return <TeamContext.Provider value={value}>{children}</TeamContext.Provider>;
 }

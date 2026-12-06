@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { RoleGate } from "@/components/team/role-bar";
 import { TeamRequisitionView } from "@/components/views/team-requisition-view";
 
 export const metadata: Metadata = { title: "Requisition" };
@@ -9,7 +10,9 @@ export const metadata: Metadata = { title: "Requisition" };
 export default function Page() {
   return (
     <Suspense fallback={<p className="text-sm text-muted-foreground">Loading requisition…</p>}>
-      <TeamRequisitionView />
+      <RoleGate area="requisitions">
+        <TeamRequisitionView />
+      </RoleGate>
     </Suspense>
   );
 }
