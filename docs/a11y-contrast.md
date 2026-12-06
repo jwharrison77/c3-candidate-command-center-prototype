@@ -43,6 +43,14 @@ Automated axe checks (`tests/e2e/a11y.spec.ts`) re-verify rendered contrast on e
 | Form control border | `#6e7a90` (input) | `#f3f5f8` (background) | 3.96:1 | 3:1 | Pass | Inputs, selects, switch track (WCAG 1.4.11) |
 | Focus ring | `#2a6ac2` (ring) | `#f3f5f8` (background) | 4.88:1 | 3:1 | Pass | Focus outline (WCAG 1.4.11 / 2.4.7) |
 | Focus ring on card | `#2a6ac2` (ring) | `#ffffff` (card) | 5.33:1 | 3:1 | Pass | Focus outline inside cards |
+| Chart: accent mark | `#2563b8` (chart-accent) | `#ffffff` (card) | 5.91:1 | 3:1 | Pass | Bars, lines and the current point in metric charts |
+| Chart: good fill | `#0b7a6c` (chart-good) | `#ffffff` (card) | 5.23:1 | 3:1 | Pass | On track, done (always with an icon and label) |
+| Chart: risk fill | `#c4253a` (chart-risk) | `#ffffff` (card) | 5.72:1 | 3:1 | Pass | Past target start, overdue (always with an icon and label) |
+| Chart: neutral fill | `#66728a` (chart-neutral) | `#ffffff` (card) | 4.84:1 | 3:1 | Pass | On hold, due later (always with an icon and label) |
+| Chart: label on good | `#ffffff` (chart-on-fill) | `#0b7a6c` (chart-good) | 5.23:1 | 4.5:1 | Pass | Share printed inside a segment |
+| Chart: label on risk | `#ffffff` (chart-on-fill) | `#c4253a` (chart-risk) | 5.72:1 | 4.5:1 | Pass | Share printed inside a segment |
+| Chart: label on neutral | `#ffffff` (chart-on-fill) | `#66728a` (chart-neutral) | 4.84:1 | 4.5:1 | Pass | Share printed inside a segment |
+| Chart: label on warn | `#0b1424` (chart-on-warn) | `#f2a93b` (chart-warn) | 9.22:1 | 4.5:1 | Pass | Share printed inside a segment |
 
 ## Dark theme
 
@@ -80,3 +88,11 @@ Automated axe checks (`tests/e2e/a11y.spec.ts`) re-verify rendered contrast on e
 | Form control border | `#74839d` (input) | `#0c1422` (background) | 4.81:1 | 3:1 | Pass | Inputs, selects, switch track (WCAG 1.4.11) |
 | Focus ring | `#6fa3ec` (ring) | `#0c1422` (background) | 7.14:1 | 3:1 | Pass | Focus outline (WCAG 1.4.11 / 2.4.7) |
 | Focus ring on card | `#6fa3ec` (ring) | `#15213a` (card) | 6.20:1 | 3:1 | Pass | Focus outline inside cards |
+| Chart: accent mark | `#8fb6ee` (chart-accent) | `#15213a` (card) | 7.70:1 | 3:1 | Pass | Bars, lines and the current point in metric charts |
+| Chart: good fill | `#3fbfa9` (chart-good) | `#15213a` (card) | 7.05:1 | 3:1 | Pass | On track, done (always with an icon and label) |
+| Chart: risk fill | `#f06b78` (chart-risk) | `#15213a` (card) | 5.40:1 | 3:1 | Pass | Past target start, overdue (always with an icon and label) |
+| Chart: neutral fill | `#8d9bb3` (chart-neutral) | `#15213a` (card) | 5.70:1 | 3:1 | Pass | On hold, due later (always with an icon and label) |
+| Chart: label on good | `#0b1424` (chart-on-fill) | `#3fbfa9` (chart-good) | 8.10:1 | 4.5:1 | Pass | Share printed inside a segment |
+| Chart: label on risk | `#0b1424` (chart-on-fill) | `#f06b78` (chart-risk) | 6.21:1 | 4.5:1 | Pass | Share printed inside a segment |
+| Chart: label on neutral | `#0b1424` (chart-on-fill) | `#8d9bb3` (chart-neutral) | 6.56:1 | 4.5:1 | Pass | Share printed inside a segment |
+| Chart: label on warn | `#0b1424` (chart-on-warn) | `#f5b84f` (chart-warn) | 10.40:1 | 4.5:1 | Pass | Share printed inside a segment |

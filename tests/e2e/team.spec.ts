@@ -177,6 +177,34 @@ test("checklists follow the work state, and each state rule links to its source"
   await expect(mass).toContainText("New-hire report: within 14 days");
 });
 
+test("metrics switch between cards and graphs, with every number in a table view", async ({ page }) => {
+  await page.goto("/team/");
+  const metrics = page.getByRole("region", { name: "Metrics" });
+  await metrics.getByRole("button", { name: "Graphs" }).click();
+  await expect(metrics.getByRole("button", { name: "Graphs" })).toHaveAttribute("aria-pressed", "true");
+  await expect(metrics.getByRole("img", { name: /^Hires, Last 3 Months/ })).toBeVisible();
+  await expect(metrics.getByRole("img", { name: /^Open positions by health: \d+ open positions/ })).toBeVisible();
+  await expect(metrics.getByRole("img", { name: /^Pipeline across open requisitions: \d+ Applied/ })).toBeVisible();
+  await expect(metrics.getByRole("meter", { name: "Offer acceptance" })).toHaveAttribute("aria-valuetext", /accepted, \d+ declined/);
+  // The legend names each status with an icon and words, not colour alone.
+  await expect(metrics).toContainText("Past Target Start");
+  await expect(metrics).toContainText("Due This Week");
+
+  // The period still drives the highlighted months.
+  await page.getByRole("button", { name: "Last 12 Months" }).click();
+  await expect(metrics.getByRole("img", { name: /^Hires, Last 12 Months/ })).toBeVisible();
+
+  await metrics.getByRole("button", { name: "Show as Table" }).click();
+  await expect(metrics.getByRole("table", { name: "Hires and average days to fill, by month" }).locator("tbody tr")).toHaveCount(12);
+  await expect(metrics.getByRole("table", { name: "Open positions by health" }).locator("tbody tr")).toHaveCount(4);
+
+  // Graphs follow the role: IT sees only its tasks.
+  await page.getByRole("region", { name: /^Viewing as/ }).getByLabel("Role").selectOption("it");
+  await metrics.getByRole("button", { name: "Show as Graphs" }).click();
+  await expect(metrics.getByRole("img", { name: /^IT tasks:/ })).toBeVisible();
+  await expect(metrics.getByRole("img", { name: /^Open positions/ })).toHaveCount(0);
+});
+
 test.describe("roles", () => {
   const roleBar = (page: import("@playwright/test").Page) => page.getByRole("region", { name: /^Viewing as/ });
 

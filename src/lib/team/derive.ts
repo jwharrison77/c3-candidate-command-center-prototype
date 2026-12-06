@@ -241,3 +241,37 @@ export function teamMetrics(doc: TeamDoc, today: string): TeamMetrics {
     funnel,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Metric charts
+// ---------------------------------------------------------------------------
+
+export type OpenHealth = Exclude<ReqHealth, "filled">;
+
+/** Open positions (headcount still to fill) on requisitions that aren't filled, by health. */
+export function openingsByHealth(doc: TeamDoc, today: string): Record<OpenHealth, number> {
+  const out: Record<OpenHealth, number> = { overdue: 0, "at-risk": 0, "on-track": 0, "on-hold": 0 };
+  for (const s of hiringNeeds(doc, today)) if (s.health !== "filled") out[s.health] += openings(s.req);
+  return out;
+}
+
+export type TaskBucket = "overdue" | "this-week" | "later" | "done";
+
+/** Every onboarding task in view, by where it stands: overdue, due within 7 days, due later or done. */
+export function taskBuckets(doc: TeamDoc, today: string): Record<TaskBucket, number> {
+  const out: Record<TaskBucket, number> = { overdue: 0, "this-week": 0, later: 0, done: 0 };
+  for (const h of doc.hires)
+    for (const t of h.tasks) {
+      const s = dueStatus(t.dueDate, today, !!t.doneAt);
+      out[s === "today" || s === "soon" ? "this-week" : s] += 1;
+    }
+  return out;
+}
+
+/** Offers accepted and declined across the requisitions in view. */
+export function offerTotals(doc: TeamDoc): { accepted: number; declined: number } {
+  return {
+    accepted: doc.requisitions.reduce((n, r) => n + r.offersAccepted, 0),
+    declined: doc.requisitions.reduce((n, r) => n + r.offersDeclined, 0),
+  };
+}

@@ -41,6 +41,18 @@ for (const scheme of ["light", "dark"] as const) {
       });
     }
 
+    test("dashboard metric graphs and their table view have no serious violations", async ({ page }) => {
+      await page.goto("/team/");
+      await expect(page.locator("main h1")).toBeVisible();
+      const metrics = page.getByRole("region", { name: "Metrics" });
+      await metrics.getByRole("button", { name: "Graphs" }).click();
+      await expect(metrics.getByRole("meter", { name: "Offer acceptance" })).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+      await metrics.getByRole("button", { name: "Show as Table" }).click();
+      await expect(metrics.getByRole("table").first()).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+    });
+
     test("Compare Pay with comp shown and every section open has no serious violations", async ({ page }) => {
       await page.goto("/pay/?demo=1");
       await expect(page.locator("main h1")).toBeVisible();
