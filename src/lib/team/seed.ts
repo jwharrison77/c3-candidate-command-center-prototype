@@ -33,7 +33,7 @@ function req(
  */
 function hire(
   today: string,
-  h: { id: string; name: string; role: string; department: string; manager: string; workerType: Hire["workerType"]; startInDays: number; contractMonths?: number; requisitionId?: string; open?: string[] },
+  h: { id: string; name: string; role: string; department: string; manager: string; workState: Hire["workState"]; workerType: Hire["workerType"]; startInDays: number; contractMonths?: number; requisitionId?: string; open?: string[] },
 ): Hire {
   const startDate = addDays(today, h.startInDays);
   const base = createHire(
@@ -43,6 +43,7 @@ function hire(
       department: h.department,
       manager: h.manager,
       workerType: h.workerType,
+      workState: h.workState,
       startDate,
       endDate: h.contractMonths ? addDays(startDate, h.contractMonths * 30) : undefined,
     },
@@ -132,29 +133,29 @@ export function buildTeamSeed(now: Date = new Date()): TeamDoc {
   const today = toDateString(now);
 
   const requisitions: Requisition[] = [
-    req(today, { id: "req-rn-lead", title: "Charge Nurse, Infusion Center", department: "Clinical Operations", hiringManager: "Renata Okafor", recruiter: "Milo Vance", location: "Columbus, OH", workerType: "employee", headcount: 3, filled: 1, priority: "critical", status: "open", openedDaysAgo: 52, targetInDays: -4, offersAccepted: 1, offersDeclined: 1 }),
-    req(today, { id: "req-payroll", title: "Payroll Specialist", department: "Finance", hiringManager: "Grant Holloway", recruiter: "Ava Lindqvist", location: "Remote, US", workerType: "employee", headcount: 1, filled: 0, priority: "high", status: "open", openedDaysAgo: 34, targetInDays: 12, offersAccepted: 0, offersDeclined: 0 }),
-    req(today, { id: "req-hris", title: "HRIS Analyst", department: "People Operations", hiringManager: "Dana Whitlock", recruiter: "Ava Lindqvist", location: "Hybrid, Columbus, OH", workerType: "employee", headcount: 1, filled: 0, priority: "high", status: "open", openedDaysAgo: 21, targetInDays: 35, offersAccepted: 0, offersDeclined: 0 }),
-    req(today, { id: "req-csr", title: "Patient Support Representative", department: "Patient Services", hiringManager: "Lena Fairbanks", recruiter: "Milo Vance", location: "Onsite, Dayton, OH", workerType: "employee", headcount: 6, filled: 4, priority: "normal", status: "open", openedDaysAgo: 40, targetInDays: 20, offersAccepted: 4, offersDeclined: 1 }),
-    req(today, { id: "req-data-eng", title: "Data Engineer (Contract)", department: "Technology", hiringManager: "Omar Castellano", recruiter: "Priya Natarajan", location: "Remote, US", workerType: "contractor", headcount: 2, filled: 1, priority: "normal", status: "open", openedDaysAgo: 18, targetInDays: 14, offersAccepted: 1, offersDeclined: 0 }),
-    req(today, { id: "req-coder", title: "Medical Coder", department: "Revenue Cycle", hiringManager: "Imani Rusk", recruiter: "Priya Natarajan", location: "Remote, US", workerType: "employee", headcount: 2, filled: 0, priority: "high", status: "open", openedDaysAgo: 61, targetInDays: 6, offersAccepted: 0, offersDeclined: 2 }),
-    req(today, { id: "req-trainer", title: "Clinical Systems Trainer (Contract)", department: "Technology", hiringManager: "Omar Castellano", recruiter: "Priya Natarajan", location: "Hybrid, Columbus, OH", workerType: "contractor", headcount: 1, filled: 0, priority: "normal", status: "on-hold", openedDaysAgo: 30, targetInDays: 45, offersAccepted: 0, offersDeclined: 0 }),
-    req(today, { id: "req-benefits", title: "Benefits Coordinator", department: "People Operations", hiringManager: "Dana Whitlock", recruiter: "Ava Lindqvist", location: "Hybrid, Columbus, OH", workerType: "employee", headcount: 1, filled: 1, priority: "normal", status: "filled", openedDaysAgo: 47, targetInDays: -2, offersAccepted: 1, offersDeclined: 0 }),
+    req(today, { id: "req-rn-lead", title: "Charge Nurse, Infusion Center", department: "Clinical Operations", hiringManager: "Renata Okafor", recruiter: "Milo Vance", location: "Columbus, OH", workState: "OH", workerType: "employee", headcount: 3, filled: 1, priority: "critical", status: "open", openedDaysAgo: 52, targetInDays: -4, offersAccepted: 1, offersDeclined: 1 }),
+    req(today, { id: "req-payroll", title: "Payroll Specialist", department: "Finance", hiringManager: "Grant Holloway", recruiter: "Ava Lindqvist", location: "Remote, US", workState: "TX", workerType: "employee", headcount: 1, filled: 0, priority: "high", status: "open", openedDaysAgo: 34, targetInDays: 12, offersAccepted: 0, offersDeclined: 0 }),
+    req(today, { id: "req-hris", title: "HRIS Analyst", department: "People Operations", hiringManager: "Dana Whitlock", recruiter: "Ava Lindqvist", location: "Hybrid, Columbus, OH", workState: "OH", workerType: "employee", headcount: 1, filled: 0, priority: "high", status: "open", openedDaysAgo: 21, targetInDays: 35, offersAccepted: 0, offersDeclined: 0 }),
+    req(today, { id: "req-csr", title: "Patient Support Representative", department: "Patient Services", hiringManager: "Lena Fairbanks", recruiter: "Milo Vance", location: "Onsite, Dayton, OH", workState: "OH", workerType: "employee", headcount: 6, filled: 4, priority: "normal", status: "open", openedDaysAgo: 40, targetInDays: 20, offersAccepted: 4, offersDeclined: 1 }),
+    req(today, { id: "req-data-eng", title: "Data Engineer (Contract)", department: "Technology", hiringManager: "Omar Castellano", recruiter: "Priya Natarajan", location: "Remote, US", workState: "CA", workerType: "contractor", headcount: 2, filled: 1, priority: "normal", status: "open", openedDaysAgo: 18, targetInDays: 14, offersAccepted: 1, offersDeclined: 0 }),
+    req(today, { id: "req-coder", title: "Medical Coder", department: "Revenue Cycle", hiringManager: "Imani Rusk", recruiter: "Priya Natarajan", location: "Remote, US", workState: "NY", workerType: "employee", headcount: 2, filled: 0, priority: "high", status: "open", openedDaysAgo: 61, targetInDays: 6, offersAccepted: 0, offersDeclined: 2 }),
+    req(today, { id: "req-trainer", title: "Clinical Systems Trainer (Contract)", department: "Technology", hiringManager: "Omar Castellano", recruiter: "Priya Natarajan", location: "Hybrid, Columbus, OH", workState: "OH", workerType: "contractor", headcount: 1, filled: 0, priority: "normal", status: "on-hold", openedDaysAgo: 30, targetInDays: 45, offersAccepted: 0, offersDeclined: 0 }),
+    req(today, { id: "req-benefits", title: "Benefits Coordinator", department: "People Operations", hiringManager: "Dana Whitlock", recruiter: "Ava Lindqvist", location: "Hybrid, Columbus, OH", workState: "OH", workerType: "employee", headcount: 1, filled: 1, priority: "normal", status: "filled", openedDaysAgo: 47, targetInDays: -2, offersAccepted: 1, offersDeclined: 0 }),
   ];
 
   const hires: Hire[] = [
     // Started 6 days ago: the I-9 Section 2 deadline has passed. A compliance issue to fix today.
-    hire(today, { id: "hire-jordan", name: "Jordan Pike", role: "Patient Support Representative", department: "Patient Services", manager: "Lena Fairbanks", workerType: "employee", startInDays: -6, requisitionId: "req-csr", open: ["i9-2", "everify", "benefits"] }),
+    hire(today, { id: "hire-jordan", name: "Jordan Pike", role: "Patient Support Representative", department: "Patient Services", manager: "Lena Fairbanks", workState: "OH", workerType: "employee", startInDays: -6, requisitionId: "req-csr", open: ["i9-2", "everify", "benefits"] }),
     // Started 2 days ago: I-9 Section 2 due tomorrow or so.
-    hire(today, { id: "hire-sana", name: "Sana Whitfield", role: "Benefits Coordinator", department: "People Operations", manager: "Dana Whitlock", workerType: "employee", startInDays: -2, requisitionId: "req-benefits", open: ["handbook"] }),
+    hire(today, { id: "hire-sana", name: "Sana Whitfield", role: "Benefits Coordinator", department: "People Operations", manager: "Dana Whitlock", workState: "OH", workerType: "employee", startInDays: -2, requisitionId: "req-benefits", open: ["handbook"] }),
     // Starts in 4 days: pre-boarding in progress.
-    hire(today, { id: "hire-marco", name: "Marco Ellison", role: "Charge Nurse, Infusion Center", department: "Clinical Operations", manager: "Renata Okafor", workerType: "employee", startInDays: 4, requisitionId: "req-rn-lead", open: ["equipment"] }),
+    hire(today, { id: "hire-marco", name: "Marco Ellison", role: "Charge Nurse, Infusion Center", department: "Clinical Operations", manager: "Renata Okafor", workState: "OH", workerType: "employee", startInDays: 4, requisitionId: "req-rn-lead", open: ["equipment"] }),
     // Day 24: benefits enrollment window closing soon.
-    hire(today, { id: "hire-ruth", name: "Ruth Abernathy", role: "Patient Support Representative", department: "Patient Services", manager: "Lena Fairbanks", workerType: "employee", startInDays: -24, requisitionId: "req-csr" }),
+    hire(today, { id: "hire-ruth", name: "Ruth Abernathy", role: "Patient Support Representative", department: "Patient Services", manager: "Lena Fairbanks", workState: "OH", workerType: "employee", startInDays: -24, requisitionId: "req-csr" }),
     // Contractor started 9 days ago without a W-9 on file.
-    hire(today, { id: "hire-kenji", name: "Kenji Moreau", role: "Data Engineer (Contract)", department: "Technology", manager: "Omar Castellano", workerType: "contractor", startInDays: -9, contractMonths: 6, requisitionId: "req-data-eng", open: ["w9"] }),
+    hire(today, { id: "hire-kenji", name: "Kenji Moreau", role: "Data Engineer (Contract)", department: "Technology", manager: "Omar Castellano", workState: "CA", workerType: "contractor", startInDays: -9, contractMonths: 6, requisitionId: "req-data-eng", open: ["w9"] }),
     // Contractor starting in 11 days.
-    hire(today, { id: "hire-adaeze", name: "Adaeze Brooks", role: "Revenue Cycle Consultant (Contract)", department: "Revenue Cycle", manager: "Imani Rusk", workerType: "contractor", startInDays: 11, contractMonths: 3 }),
+    hire(today, { id: "hire-adaeze", name: "Adaeze Brooks", role: "Revenue Cycle Consultant (Contract)", department: "Revenue Cycle", manager: "Imani Rusk", workState: "MA", workerType: "contractor", startInDays: 11, contractMonths: 3 }),
   ];
 
   const compliance: ComplianceItem[] = [

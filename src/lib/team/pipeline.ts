@@ -1,5 +1,6 @@
 import { openings } from "@/lib/team/derive";
 import { createHire } from "@/lib/team/onboarding";
+import type { WorkState } from "@/lib/team/state-rules";
 import type { Candidate, CandidateSource, CandidateStage, Hire, Priority, ReqStatus, Requisition, TeamDoc, WorkerType } from "@/lib/team/schema";
 
 /**
@@ -41,6 +42,7 @@ export interface NewRequisitionInput {
   hiringManager: string;
   recruiter: string;
   location: string;
+  workState: WorkState;
   workerType: WorkerType;
   headcount: number;
   priority: Priority;
@@ -146,6 +148,7 @@ export function moveCandidate(doc: TeamDoc, candidateId: string, to: CandidateSt
           department: r.department,
           manager: r.hiringManager,
           workerType: r.workerType,
+          workState: r.workState,
           startDate: details.startDate,
           endDate: r.workerType === "contractor" ? details.endDate : undefined,
         },

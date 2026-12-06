@@ -26,6 +26,7 @@ import { addDays } from "@/lib/team/onboarding";
 import { REQ_STATUS_LABELS, STAGE_LABELS } from "@/lib/team/pipeline";
 import { CANDIDATE_SOURCES, PIPELINE_STAGES, type Candidate, type CandidateSource, type CandidateStage, type Requisition } from "@/lib/team/schema";
 import { canManagePipeline, canSee } from "@/lib/team/roles";
+import { stateName } from "@/lib/team/state-rules";
 import { useTeam } from "@/lib/team/store";
 
 const serverHistory = (): NavHistory => ({ current: null, previous: null });
@@ -173,6 +174,7 @@ export function TeamRequisitionView() {
         <Fact label="Status" value={REQ_STATUS_LABELS[req.status]} />
         <Fact label="Open Positions" value={`${left} of ${req.headcount}`} tabular />
         <Fact label="Target Start" value={formatLongDay(req.targetStartDate)} />
+        <Fact label="Work State" value={stateName(req.workState)} />
         <Fact label="Days Open" value={String(summary.daysOpen)} tabular />
         <Fact label="Hiring Manager" value={req.hiringManager} />
         <Fact label="Recruiter" value={req.recruiter} />
@@ -598,7 +600,7 @@ function HireDialog({
             <DialogTitle>Hire {candidate?.name}?</DialogTitle>
             <DialogDescription>
               This fills one opening on {req.title} and creates the {contractor ? "contractor" : "employee"} onboarding checklist, with deadlines counted from
-              the start date.
+              the start date and {stateName(req.workState)} rules applied.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">

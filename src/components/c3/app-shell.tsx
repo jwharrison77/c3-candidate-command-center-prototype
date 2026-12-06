@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   PanelLeftClose,
   PanelLeftOpen,
+  Scale,
   Search,
   Settings,
   Sun,
@@ -59,6 +60,8 @@ const TEAM_NAV: NavItem[] = [
   { href: "/team/", label: "Dashboard", tabLabel: "Home", icon: LayoutDashboard, inTabBar: true },
   { href: "/team/requisitions/", label: "Requisitions", icon: UserSearch, inTabBar: true, also: ["/team/requisition/"], area: "requisitions" },
   { href: "/team/onboarding/", label: "Onboarding", icon: ClipboardCheck, inTabBar: true, area: "onboarding" },
+  // Rail only: the phone tab bar fits four tabs, and the rules are linked from Onboarding.
+  { href: "/team/state-rules/", label: "State Rules", icon: Scale, inTabBar: false, area: "state-rules" },
   { href: "/", label: "Job Search", icon: BriefcaseBusiness, inTabBar: true, inRail: false },
 ];
 

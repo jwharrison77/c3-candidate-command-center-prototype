@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WORK_STATES } from "@/lib/team/state-rules";
 
 /**
  * Hiring Team workspace (demo). A separate document from the candidate one:
@@ -9,8 +10,11 @@ import { z } from "zod";
  * because onboarding deadlines are counted in days, not hours.
  */
 
-/** 2: candidates are records, and pipeline counts are worked out from them. */
-export const TEAM_SCHEMA_VERSION = 2;
+/**
+ * 2: candidates are records, and pipeline counts are worked out from them.
+ * 3: requisitions and hires have a work state, and tasks name the state rule behind them.
+ */
+export const TEAM_SCHEMA_VERSION = 3;
 
 export const WORKER_TYPES = ["employee", "contractor"] as const;
 export const REQ_STATUSES = ["open", "on-hold", "filled"] as const;
@@ -19,7 +23,8 @@ export const PRIORITIES = ["critical", "high", "normal"] as const;
 export const PIPELINE_STAGES = ["applied", "screening", "interviewing", "offer"] as const;
 export const CANDIDATE_STAGES = [...PIPELINE_STAGES, "hired", "not-selected", "withdrew"] as const;
 export const CANDIDATE_SOURCES = ["Career Site", "LinkedIn", "Referral", "Job Board", "Agency", "Internal"] as const;
-export const ONBOARDING_PHASES = ["before-start", "day-1", "week-1", "day-30", "day-60", "day-90"] as const;
+export const ONBOARDING_PHASES = ["before-start", "day-1", "week-1", "day-30", "day-60", "day-90", "month-6"] as const;
+export const RULE_KEYS = ["new-hire-report", "contractor-report", "withholding", "at-hire", "training"] as const;
 export const TASK_OWNERS = ["hr", "manager", "it", "finance", "new-hire"] as const;
 export const TASK_KINDS = ["document", "compliance", "equipment", "access", "training", "check-in"] as const;
 export const CADENCES = ["one-time", "monthly", "quarterly", "annual"] as const;
@@ -45,6 +50,8 @@ export const requisitionSchema = z.object({
   hiringManager: z.string().min(1),
   recruiter: z.string().min(1),
   location: z.string().min(1),
+  /** Where the work happens, which decides the state rules. For remote roles, the employee's state. */
+  workState: z.enum(WORK_STATES),
   workerType: z.enum(WORKER_TYPES),
   headcount: z.number().int().min(1),
   filled: count,
@@ -83,6 +90,10 @@ export const onboardingTaskSchema = z.object({
   compliance: z.boolean(),
   dueDate: date,
   doneAt: date.optional(),
+  /** The state rule this task comes from, for its source and checked date. */
+  rule: z.object({ state: z.enum(WORK_STATES), key: z.enum(RULE_KEYS) }).optional(),
+  /** The due date is the demo's suggestion, because the state sets no fixed deadline. */
+  suggestedDate: z.boolean().optional(),
 });
 export type OnboardingTask = z.infer<typeof onboardingTaskSchema>;
 
@@ -93,6 +104,7 @@ export const hireSchema = z.object({
   department: z.string().min(1),
   manager: z.string().min(1),
   workerType: z.enum(WORKER_TYPES),
+  workState: z.enum(WORK_STATES),
   startDate: date,
   /** Contract end date, for contractors. */
   endDate: date.optional(),

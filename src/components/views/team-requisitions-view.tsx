@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, NativeSelect, TextInput } from "@/components/c3/field";
-import { SectionCard } from "@/components/team/parts";
+import { SectionCard, WorkStateField } from "@/components/team/parts";
 import { ReqCard } from "@/components/team/req-card";
 import { useC3 } from "@/lib/store/context";
 import { allRequisitions, type ReqSummary } from "@/lib/team/derive";
@@ -13,6 +13,7 @@ import { addDays } from "@/lib/team/onboarding";
 import { PRIORITY_LABELS } from "@/lib/team/pipeline";
 import { PRIORITIES, WORKER_TYPES, type Priority, type WorkerType } from "@/lib/team/schema";
 import { canManagePipeline } from "@/lib/team/roles";
+import type { WorkState } from "@/lib/team/state-rules";
 import { useTeam } from "@/lib/team/store";
 import { cn } from "@/lib/utils";
 
@@ -114,6 +115,7 @@ function NewRequisitionForm({ onCancel }: { onCancel: () => void }) {
     hiringManager: "",
     recruiter: "",
     location: "",
+    workState: "OH" as WorkState,
     workerType: "employee" as WorkerType,
     headcount: "1",
     priority: "normal" as Priority,
@@ -146,6 +148,7 @@ function NewRequisitionForm({ onCancel }: { onCancel: () => void }) {
       hiringManager: values.hiringManager.trim(),
       recruiter: values.recruiter.trim(),
       location: values.location.trim(),
+      workState: values.workState,
       workerType: values.workerType,
       headcount,
       priority: values.priority,
@@ -177,6 +180,7 @@ function NewRequisitionForm({ onCancel }: { onCancel: () => void }) {
           <Field label="Location" required error={errors.location}>
             {(p) => <TextInput {...p} name="location" value={values.location} onChange={(e) => set({ location: e.target.value })} placeholder="Remote, US" />}
           </Field>
+          <WorkStateField value={values.workState} onChange={(workState) => set({ workState })} />
           <Field label="Worker Type" hint="Sets which onboarding checklist each hire gets">
             {(p) => (
               <NativeSelect {...p} value={values.workerType} onChange={(e) => set({ workerType: e.target.value as WorkerType })}>

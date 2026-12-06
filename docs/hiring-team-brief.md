@@ -28,6 +28,7 @@ At a mid-size employer, the people who hire and onboard track their work across 
 - **Onboarding:** a checklist per new hire, from signed offer to the 90-day review, with deadlines calculated from the start date. **Employees and contractors get different checklists**:
   - Employees: Form I-9 (Section 1 by day 1, Section 2 within 3 business days), Form W-4, state forms, benefits, and the state new-hire report.
   - Contractors: a worker classification review, Form W-9 for 1099-NEC reporting, a contract and insurance, and access with an end date. No I-9 or W-4.
+- **Rules per state:** each requisition and hire has a work state (for remote roles, where the person works), and the checklist follows that state's rules: the state withholding form (or none, in Texas), the new-hire report window (14 days in Massachusetts, 20 in the others), contractor reporting, and required harassment prevention training in California, Illinois and New York. Every state task shows the official source and the date it was checked. The demo covers six states.
 - **A view per role:** switch between HR Admin, Recruiter, Hiring Manager and IT to see what each person would see. Recruiters get their own requisitions and a list of stalled candidates. Hiring managers see their requisitions read only and their new hires' checklists, and can check off only the tasks they own. IT sees equipment and access tasks for every new hire. Pages a role doesn't use are left out of its navigation.
 - **Compliance calendar:** team-wide dates like the quarterly I-9 self-audit, W-2 and 1099-NEC deadlines, and the EEO-1 report.
 
@@ -56,11 +57,10 @@ Deliberately left out of the prototype, with reasons:
 
 ## Risks and how the design handles them
 
-- **Legal accuracy.** Federal I-9 timing is stable, but state rules vary and change. The prototype labels every deadline as illustrative. A production version would keep rules per state, maintained by the vendor and reviewed by counsel.
+- **Legal accuracy.** Federal I-9 timing is stable, but state rules vary and change. The prototype shows the source and checked date on every state rule, and flags due dates that are its own suggestion because the state sets no fixed deadline. A production version would cover every state, with rules maintained by the vendor, reviewed by counsel, and rechecked on a schedule.
 - **Sensitive data.** New hire records hold personal and immigration information. Production would need role-based access, encryption and retention rules. The prototype uses only invented people.
 - **Accessibility.** Every status pairs an icon with words, every target is at least 44 pixels, charts have a table view, and the pages are tested with axe in light and dark themes and at 320 pixels wide.
 
 ## Next steps
 
-1. Rules per state for new-hire reporting and required training, with the source and date of each rule shown.
-2. Monthly and yearly reports for HR leaders, exportable for audits.
+1. Monthly and yearly reports for HR leaders, exportable for audits.
