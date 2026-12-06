@@ -97,12 +97,12 @@ export function scopeDoc(doc: TeamDoc, viewer: Viewer): TeamDoc {
 // What each role can open and change
 // ---------------------------------------------------------------------------
 
-export type Area = "requisitions" | "onboarding" | "compliance" | "trends";
+export type Area = "requisitions" | "onboarding" | "compliance" | "trends" | "state-rules";
 
 const AREAS: Record<Role, Area[]> = {
-  "hr-admin": ["requisitions", "onboarding", "compliance", "trends"],
+  "hr-admin": ["requisitions", "onboarding", "compliance", "trends", "state-rules"],
   recruiter: ["requisitions"],
-  "hiring-manager": ["requisitions", "onboarding"],
+  "hiring-manager": ["requisitions", "onboarding", "state-rules"],
   it: ["onboarding"],
 };
 

@@ -58,7 +58,7 @@ test("adding a contractor builds the contractor checklist: a W-9, no I-9", async
   await form.getByLabel("Manager (required)").fill("Grant Holloway");
   await form.getByLabel("Worker Type").selectOption("contractor");
   await form.getByRole("button", { name: "Add New Hire" }).click();
-  await expect(liveRegion(page)).toHaveText("Added Test Contractor with 12 checklist tasks");
+  await expect(liveRegion(page)).toHaveText("Added Test Contractor with 13 checklist tasks");
 
   const card = page.locator("li[id^=hire-]", { hasText: "Test Contractor" });
   await expect(card.getByRole("button", { name: "Hide Checklist" })).toBeVisible();
@@ -142,6 +142,39 @@ test("the requisitions list filters, and a new requisition opens its empty pipel
   await page.getByRole("button", { name: "Put on Hold" }).click();
   await expect(liveRegion(page)).toHaveText("Requisition put on hold");
   await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
+});
+
+test("checklists follow the work state, and each state rule links to its source", async ({ page }) => {
+  await page.goto("/team/onboarding/");
+  await page.getByRole("button", { name: "Add New Hire" }).click();
+  const form = page.locator("#new-hire");
+  await form.getByLabel("Name (required)").fill("Test Texan");
+  await form.getByLabel("Role (required)").fill("Analyst");
+  await form.getByLabel("Department (required)").fill("Finance");
+  await form.getByLabel("Manager (required)").fill("Grant Holloway");
+  await form.getByLabel("Work State").selectOption("TX");
+  await expect(form.getByText("18 checklist tasks")).toBeVisible();
+  await form.getByLabel("Work State").selectOption("CA");
+  await expect(form.getByText("20 checklist tasks")).toBeVisible();
+  await form.getByRole("button", { name: "Add New Hire" }).click();
+
+  const card = page.locator("li[id^=hire-]", { hasText: "Test Texan" });
+  await expect(card).toContainText("Works in California");
+  await expect(card).toContainText("California Form DE 4 submitted");
+  await expect(card).toContainText("By 6 Months");
+  const task = card.locator("li", { hasText: "California harassment prevention training completed" });
+  await expect(task).toContainText("California rule, checked");
+  const source = task.getByRole("link", { name: /^Source/ });
+  await expect(source).toHaveAttribute("target", "_blank");
+  await expect(source).toHaveAttribute("href", /^https:\/\/www\.dfeh\.ca\.gov\//);
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "State Rules" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "State rules" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "States" }).getByRole("heading", { level: 2 })).toHaveText(["California", "Illinois", "Massachusetts", "New York", "Ohio", "Texas"]);
+  const texas = page.getByRole("list", { name: "States" }).getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Texas" }) });
+  await expect(texas).toContainText("Withholding form: none");
+  const mass = page.getByRole("list", { name: "States" }).getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Massachusetts" }) });
+  await expect(mass).toContainText("New-hire report: within 14 days");
 });
 
 test.describe("roles", () => {

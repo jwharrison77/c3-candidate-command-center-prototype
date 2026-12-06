@@ -16,7 +16,9 @@ import { Pill } from "@/components/c3/badges";
 import { useC3 } from "@/lib/store/context";
 import type { DueStatus } from "@/lib/team/derive";
 import { daysBetween, fromDateString, WORKER_LABELS } from "@/lib/team/onboarding";
-import type { WorkerType } from "@/lib/team/schema";
+import type { OnboardingTask, WorkerType } from "@/lib/team/schema";
+import { ruleSource, RULES_CHECKED_AT, STATE_RULES, WORK_STATES, type WorkState } from "@/lib/team/state-rules";
+import { Field, NativeSelect } from "@/components/c3/field";
 import { useTeam } from "@/lib/team/store";
 
 /** Shared pieces for the Hiring Team demo. Status always pairs an icon with words. */
@@ -99,5 +101,42 @@ export function TeamBanner() {
         Reset Demo
       </Button>
     </section>
+  );
+}
+
+/** Work state picker, ordered by name. Remote roles use the state where the person works. */
+export function WorkStateField({ value, onChange, hint }: { value: WorkState; onChange: (v: WorkState) => void; hint?: string }) {
+  const states = [...WORK_STATES].sort((a, b) => STATE_RULES[a].name.localeCompare(STATE_RULES[b].name));
+  return (
+    <Field label="Work State" hint={hint ?? "Sets the state rules. For remote roles, use the state where the person works"}>
+      {(p) => (
+        <NativeSelect {...p} name="workState" value={value} onChange={(e) => onChange(e.target.value as WorkState)}>
+          {states.map((st) => (
+            <option key={st} value={st}>
+              {STATE_RULES[st].name}
+            </option>
+          ))}
+        </NativeSelect>
+      )}
+    </Field>
+  );
+}
+
+/** Where a state-based task comes from: the state, its official source and when it was checked. */
+export function RuleNote({ task }: { task: OnboardingTask }) {
+  if (!task.rule) return null;
+  const source = ruleSource(task.rule.state, task.rule.key);
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+      <span>
+        {STATE_RULES[task.rule.state].name} rule, checked {formatLongDay(RULES_CHECKED_AT)}
+      </span>
+      {source ? (
+        <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4">
+          Source<span className="sr-only">: {source.label} (opens in a new tab)</span>
+        </a>
+      ) : null}
+      {task.suggestedDate ? <span>The state sets no fixed deadline for new hires, so this due date is a suggestion.</span> : null}
+    </span>
   );
 }

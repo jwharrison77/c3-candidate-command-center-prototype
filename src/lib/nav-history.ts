@@ -25,6 +25,7 @@ export const PAGE_LABELS: Record<string, string> = {
   "/team/": "Hiring Dashboard",
   "/team/requisitions/": "Requisitions",
   "/team/onboarding/": "Onboarding",
+  "/team/state-rules/": "State Rules",
 };
 
 const EMPTY: NavHistory = { current: null, previous: null };

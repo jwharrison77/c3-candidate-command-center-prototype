@@ -167,6 +167,7 @@ describe("requisition pipelines", () => {
         hiringManager: "A",
         recruiter: "B",
         location: "Remote, US",
+        workState: "NY",
         workerType: "employee",
         headcount: 2,
         priority: "high",

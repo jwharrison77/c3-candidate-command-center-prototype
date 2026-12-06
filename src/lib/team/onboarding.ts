@@ -1,4 +1,5 @@
 import type { Hire, OnboardingPhase, OnboardingTask, TaskKind, TaskOwner, WorkerType } from "@/lib/team/schema";
+import { STATE_RULES, type RuleKey, type WorkState } from "@/lib/team/state-rules";
 
 /**
  * Onboarding checklist templates. Employees and contractors differ on
@@ -6,10 +7,10 @@ import type { Hire, OnboardingPhase, OnboardingTask, TaskKind, TaskOwner, Worker
  * benefits; contractors are paid as vendors, give a Form W-9 for 1099-NEC
  * reporting, and need a worker classification review instead of an I-9.
  *
- * Deadlines are illustrative US defaults, not legal advice. Federal I-9
- * timing is well established (Section 1 by the first day of work, Section 2
- * within 3 business days); state rules, such as new-hire reporting windows,
- * vary and should be checked for each state.
+ * Federal I-9 timing is well established (Section 1 by the first day of
+ * work, Section 2 within 3 business days). State steps, like the withholding
+ * form, the new-hire report window and required training, come from the
+ * work state's rules in state-rules.ts, each with its source. Not legal advice.
  */
 
 // ---------------------------------------------------------------------------
@@ -31,6 +32,17 @@ export function fromDateString(s: string): Date {
 export function addDays(s: string, days: number): string {
   const d = fromDateString(s);
   d.setDate(d.getDate() + days);
+  return toDateString(d);
+}
+
+/** Add calendar months, keeping the day where the month allows it. */
+export function addMonths(s: string, months: number): string {
+  const d = fromDateString(s);
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + months);
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(day, last));
   return toDateString(d);
 }
 
@@ -68,6 +80,10 @@ export interface TaskTemplate {
   days?: number;
   /** Or this many business days after the start date. */
   businessDays?: number;
+  /** Or this many calendar months after the start date. */
+  months?: number;
+  rule?: RuleKey;
+  suggestedDate?: boolean;
 }
 
 export const EMPLOYEE_TEMPLATE: TaskTemplate[] = [
@@ -78,14 +94,12 @@ export const EMPLOYEE_TEMPLATE: TaskTemplate[] = [
   { key: "accounts", phase: "before-start", title: "Accounts created (email, HR system, payroll)", owner: "it", kind: "access", days: -1 },
   { key: "i9-1", phase: "day-1", title: "Form I-9 Section 1 completed", detail: "The employee completes it no later than the first day of work", owner: "new-hire", kind: "compliance", compliance: true, days: 0 },
   { key: "w4", phase: "day-1", title: "Form W-4 submitted", detail: "Sets federal income tax withholding for payroll", owner: "new-hire", kind: "document", days: 0 },
-  { key: "state-w4", phase: "day-1", title: "State withholding form, if the state has one", owner: "new-hire", kind: "document", days: 0 },
   { key: "deposit", phase: "day-1", title: "Direct deposit set up", owner: "new-hire", kind: "document", days: 0 },
   { key: "handbook", phase: "day-1", title: "Handbook and policies acknowledged", owner: "new-hire", kind: "document", days: 0 },
   { key: "meet", phase: "day-1", title: "Meet manager and onboarding buddy", owner: "manager", kind: "check-in", days: 0 },
   { key: "i9-2", phase: "week-1", title: "Form I-9 Section 2 verified", detail: "The employer examines documents within 3 business days of the first day of work", owner: "hr", kind: "compliance", compliance: true, businessDays: 3 },
   { key: "everify", phase: "week-1", title: "E-Verify case created, if enrolled", detail: "Within 3 business days of the first day of work, after the I-9 is complete", owner: "hr", kind: "compliance", compliance: true, businessDays: 3 },
   { key: "training", phase: "week-1", title: "Security and conduct training completed", owner: "new-hire", kind: "training", days: 5 },
-  { key: "new-hire-report", phase: "day-30", title: "State new-hire report filed", detail: "Many states require it within 20 days of hire. Check the state's rule", owner: "hr", kind: "compliance", compliance: true, days: 20 },
   { key: "benefits", phase: "day-30", title: "Benefits enrollment completed", detail: "Enrollment windows are often 30 days from the start date", owner: "new-hire", kind: "document", days: 30 },
   { key: "check-30", phase: "day-30", title: "30-day check-in", owner: "manager", kind: "check-in", days: 30 },
   { key: "check-60", phase: "day-60", title: "60-day check-in", owner: "manager", kind: "check-in", days: 60 },
@@ -110,11 +124,48 @@ export const CONTRACTOR_TEMPLATE: TaskTemplate[] = [
 export const TEMPLATES: Record<WorkerType, TaskTemplate[]> = { employee: EMPLOYEE_TEMPLATE, contractor: CONTRACTOR_TEMPLATE };
 
 export function dueDateFor(t: TaskTemplate, startDate: string): string {
-  return t.businessDays !== undefined ? addBusinessDays(startDate, t.businessDays) : addDays(startDate, t.days ?? 0);
+  if (t.businessDays !== undefined) return addBusinessDays(startDate, t.businessDays);
+  if (t.months !== undefined) return addMonths(startDate, t.months);
+  return addDays(startDate, t.days ?? 0);
 }
 
-export function tasksFromTemplate(workerType: WorkerType, startDate: string, hireId: string): OnboardingTask[] {
-  return TEMPLATES[workerType].map((t) => ({
+/** The steps a work state adds, placed after the template task they belong with. */
+export function stateTasks(workerType: WorkerType, state: WorkState): { after: string; task: TaskTemplate }[] {
+  const r = STATE_RULES[state];
+  const report = r.newHireReport;
+  if (workerType === "contractor") {
+    if (!report.contractors.required) return [];
+    return [
+      {
+        after: "scope",
+        task: { key: "state-report", phase: "day-30", title: `${r.name} new-hire report filed for this contractor`, detail: `${report.contractors.detail}. Due within ${report.days} days`, owner: "hr", kind: "compliance", compliance: true, days: report.days, rule: "contractor-report" },
+      },
+    ];
+  }
+  const out: { after: string; task: TaskTemplate }[] = [];
+  if (r.withholding) {
+    out.push({ after: "w4", task: { key: "state-w4", phase: "day-1", title: `${r.name} Form ${r.withholding.form} submitted`, detail: `${r.withholding.name}, for state income tax withholding`, owner: "new-hire", kind: "document", days: 0, rule: "withholding" } });
+  }
+  r.atHire?.forEach((a, i) => out.push({ after: "handbook", task: { key: `state-at-hire-${i}`, phase: "day-1", title: a.title, detail: a.detail, owner: "hr", kind: "compliance", compliance: true, days: 0, rule: "at-hire" } }));
+  out.push({ after: "everify", task: { key: "new-hire-report", phase: "day-30", title: `${r.name} new-hire report filed`, detail: report.basis, owner: "hr", kind: "compliance", compliance: true, days: report.days, rule: "new-hire-report" } });
+  if (r.training) {
+    const t = r.training;
+    out.push({
+      after: "review-90",
+      task: { key: "state-training", phase: t.months ? "month-6" : "day-30", title: t.title, detail: t.detail, owner: "new-hire", kind: "training", compliance: true, days: t.days, months: t.months, rule: "training", suggestedDate: t.suggested },
+    });
+  }
+  return out;
+}
+
+/** The template for a worker type with the work state's steps in place. */
+export function templateFor(workerType: WorkerType, state: WorkState): TaskTemplate[] {
+  const extra = stateTasks(workerType, state);
+  return TEMPLATES[workerType].flatMap((t) => [t, ...extra.filter((e) => e.after === t.key).map((e) => e.task)]);
+}
+
+export function tasksFromTemplate(workerType: WorkerType, startDate: string, hireId: string, state: WorkState): OnboardingTask[] {
+  return templateFor(workerType, state).map((t) => ({
     id: `${hireId}-${t.key}`,
     phase: t.phase,
     title: t.title,
@@ -123,6 +174,8 @@ export function tasksFromTemplate(workerType: WorkerType, startDate: string, hir
     kind: t.kind,
     compliance: t.compliance ?? false,
     dueDate: dueDateFor(t, startDate),
+    ...(t.rule ? { rule: { state, key: t.rule } } : {}),
+    ...(t.suggestedDate ? { suggestedDate: true } : {}),
   }));
 }
 
@@ -132,12 +185,13 @@ export interface NewHireInput {
   department: string;
   manager: string;
   workerType: WorkerType;
+  workState: WorkState;
   startDate: string;
   endDate?: string;
 }
 
 export function createHire(input: NewHireInput, id: string): Hire {
-  return { id, ...input, tasks: tasksFromTemplate(input.workerType, input.startDate, id) };
+  return { id, ...input, tasks: tasksFromTemplate(input.workerType, input.startDate, id, input.workState) };
 }
 
 // ---------------------------------------------------------------------------
@@ -151,6 +205,7 @@ export const PHASE_LABELS: Record<OnboardingPhase, string> = {
   "day-30": "First 30 Days",
   "day-60": "By 60 Days",
   "day-90": "By 90 Days",
+  "month-6": "By 6 Months",
 };
 
 export const OWNER_LABELS: Record<TaskOwner, string> = {

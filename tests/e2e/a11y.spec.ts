@@ -15,6 +15,7 @@ const PAGES: [string, string][] = [
   ["Hiring dashboard", "/team/"],
   ["Onboarding", "/team/onboarding/#hire-hire-jordan"],
   ["Requisitions", "/team/requisitions/"],
+  ["State rules", "/team/state-rules/"],
   ["Requisition", "/team/requisition/?id=req-csr"],
 ];
 

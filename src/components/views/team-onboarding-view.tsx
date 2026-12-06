@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import Link from "next/link";
 import { ChevronDown, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, NativeSelect, TextInput } from "@/components/c3/field";
-import { CompliancePill, DuePill, formatDay, formatLongDay, SectionCard, WorkerPill } from "@/components/team/parts";
+import { CompliancePill, DuePill, formatDay, formatLongDay, RuleNote, SectionCard, WorkerPill, WorkStateField } from "@/components/team/parts";
 import { useC3 } from "@/lib/store/context";
 import { hireProgress, taskStatus } from "@/lib/team/derive";
-import { addDays, OWNER_LABELS, PHASE_LABELS, TEMPLATES } from "@/lib/team/onboarding";
+import { addDays, OWNER_LABELS, PHASE_LABELS, templateFor } from "@/lib/team/onboarding";
+import { stateName, type WorkState } from "@/lib/team/state-rules";
 import { ONBOARDING_PHASES, WORKER_TYPES, type Hire, type WorkerType } from "@/lib/team/schema";
 import { canAddHire, canCheckTask, type Role } from "@/lib/team/roles";
 import { useTeam } from "@/lib/team/store";
@@ -122,7 +124,13 @@ export function TeamOnboardingView() {
           <ul className="grid list-disc gap-2 pl-5">
             <li>Employees complete Form I-9 to confirm they can work in the US: Section 1 by their first day, and the employer verifies documents within 3 business days. They also give a Form W-4 for payroll withholding and enroll in benefits.</li>
             <li>Contractors aren&apos;t on payroll, so there&apos;s no I-9 or W-4. They give a Form W-9 so the company can file Form 1099-NEC, and the role gets a worker classification review first, because treating an employee as a contractor brings back taxes and penalties.</li>
-            <li>Deadlines come from the start date. The I-9 counts business days, and state rules, like new-hire reporting, vary. These are illustrative defaults, not legal advice.</li>
+            <li>
+              Deadlines come from the start date. The I-9 counts business days. State steps, like the withholding form, the new-hire report window and required
+              training, follow the work state&apos;s rules, and each one links to its official source. They aren&apos;t legal advice.{" "}
+              <Link href="/team/state-rules/" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+                See All State Rules
+              </Link>
+            </li>
           </ul>
         </SectionCard>
       )}
@@ -145,7 +153,7 @@ function HireCard({ hire, defaultOpen }: { hire: Hire; defaultOpen: boolean }) {
         <div className="grid min-w-0 gap-0.5">
           <h2 className="text-lg font-semibold">{hire.name}</h2>
           <p className="text-sm text-muted-foreground">
-            {hire.role} · {hire.department} · Manager: {hire.manager}
+            {hire.role} · {hire.department} · Manager: {hire.manager} · Works in {stateName(hire.workState)}
           </p>
           <p className="text-sm">
             {start}
@@ -222,6 +230,12 @@ function HireCard({ hire, defaultOpen }: { hire: Hire; defaultOpen: boolean }) {
                           {status === "later" ? null : <DuePill status={status} dueDate={t.dueDate} today={today} />}
                           {t.compliance ? <CompliancePill /> : null}
                         </div>
+                        {t.rule ? (
+                          // Outside the label, so the source link isn't part of the checkbox's click target.
+                          <div className="pl-8 sm:col-span-2">
+                            <RuleNote task={t} />
+                          </div>
+                        ) : null}
                       </li>
                     );
                   })}
@@ -245,7 +259,7 @@ function earliestOverdue(hire: Hire, today: string): string {
 function NewHireForm({ onDone }: { onDone: (id: string | null) => void }) {
   const { addHire, today } = useTeam();
   const { announce } = useC3();
-  const [values, setValues] = useState({ name: "", role: "", department: "", manager: "", workerType: "employee" as WorkerType, startDate: addDays(today, 14), endDate: "" });
+  const [values, setValues] = useState({ name: "", role: "", department: "", manager: "", workerType: "employee" as WorkerType, workState: "OH" as WorkState, startDate: addDays(today, 14), endDate: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (patch: Partial<typeof values>) => setValues((v) => ({ ...v, ...patch }));
 
@@ -272,6 +286,7 @@ function NewHireForm({ onDone }: { onDone: (id: string | null) => void }) {
       manager: values.manager.trim(),
       workerType: values.workerType,
       startDate: values.startDate,
+      workState: values.workState,
       endDate: values.workerType === "contractor" && values.endDate ? values.endDate : undefined,
     });
     announce(`Added ${created.name} with ${created.tasks.length} checklist tasks`);
@@ -294,7 +309,7 @@ function NewHireForm({ onDone }: { onDone: (id: string | null) => void }) {
           <Field label="Manager" required error={errors.manager}>
             {(p) => <TextInput {...p} name="manager" value={values.manager} onChange={(e) => set({ manager: e.target.value })} />}
           </Field>
-          <Field label="Worker Type" hint={`${TEMPLATES[values.workerType].length} checklist tasks`}>
+          <Field label="Worker Type" hint={`${templateFor(values.workerType, values.workState).length} checklist tasks`}>
             {(p) => (
               <NativeSelect {...p} value={values.workerType} onChange={(e) => set({ workerType: e.target.value as WorkerType })}>
                 {WORKER_TYPES.map((w) => (
@@ -305,6 +320,7 @@ function NewHireForm({ onDone }: { onDone: (id: string | null) => void }) {
               </NativeSelect>
             )}
           </Field>
+          <WorkStateField value={values.workState} onChange={(workState) => set({ workState })} />
           <Field label="Start Date" required error={errors.startDate}>
             {(p) => <TextInput {...p} name="startDate" type="date" value={values.startDate} onChange={(e) => set({ startDate: e.target.value })} />}
           </Field>

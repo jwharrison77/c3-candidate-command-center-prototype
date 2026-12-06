@@ -3,6 +3,7 @@ import { attentionItems, hireProgress, periodMetrics, reqHealth, teamMetrics } f
 import { addBusinessDays, createHire, daysBetween, tasksFromTemplate, toDateString } from "@/lib/team/onboarding";
 import { teamDocSchema, type Requisition } from "@/lib/team/schema";
 import { buildTeamSeed } from "@/lib/team/seed";
+import { WORK_STATES } from "@/lib/team/state-rules";
 
 const NOW = new Date(2026, 11, 6, 12); // Sunday, Dec 6 2026, local time
 const TODAY = toDateString(NOW);
@@ -15,25 +16,25 @@ describe("onboarding deadlines", () => {
   });
 
   it("gives employees an I-9 on day 1 and day 3, and contractors a W-9 and no I-9", () => {
-    const emp = tasksFromTemplate("employee", "2026-12-04", "e");
+    const emp = tasksFromTemplate("employee", "2026-12-04", "e", "OH");
     expect(emp.find((t) => t.title.startsWith("Form I-9 Section 1"))).toMatchObject({ dueDate: "2026-12-04", compliance: true, phase: "day-1" });
     expect(emp.find((t) => t.title.startsWith("Form I-9 Section 2"))).toMatchObject({ dueDate: "2026-12-09", compliance: true });
     expect(emp.some((t) => t.title.includes("W-4"))).toBe(true);
 
-    const con = tasksFromTemplate("contractor", "2026-12-14", "c");
+    const con = tasksFromTemplate("contractor", "2026-12-14", "c", "OH");
     expect(con.some((t) => t.title.includes("I-9") || t.title.includes("W-4"))).toBe(false);
     expect(con.find((t) => t.title.includes("W-9"))).toMatchObject({ dueDate: "2026-12-09", compliance: true, phase: "before-start" });
     expect(con.find((t) => t.title.includes("classification"))?.compliance).toBe(true);
   });
 
   it("creates a hire with unique task ids from the template", () => {
-    const h = createHire({ name: "A", role: "B", department: "C", manager: "D", workerType: "employee", startDate: "2027-01-04" }, "x");
+    const h = createHire({ name: "A", role: "B", department: "C", manager: "D", workerType: "employee", workState: "OH", startDate: "2027-01-04" }, "x");
     expect(new Set(h.tasks.map((t) => t.id)).size).toBe(h.tasks.length);
     expect(h.tasks.every((t) => !t.doneAt)).toBe(true);
   });
 
   it("has no en or em dashes in any task text", () => {
-    const text = JSON.stringify([tasksFromTemplate("employee", TODAY, "e"), tasksFromTemplate("contractor", TODAY, "c"), buildTeamSeed(NOW)]);
+    const text = JSON.stringify([...WORK_STATES.flatMap((st) => [tasksFromTemplate("employee", TODAY, "e", st), tasksFromTemplate("contractor", TODAY, "c", st)]), buildTeamSeed(NOW)]);
     expect(text).not.toMatch(/[–—]/);
   });
 });
