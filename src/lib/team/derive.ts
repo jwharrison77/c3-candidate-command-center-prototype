@@ -1,5 +1,5 @@
 import { daysBetween } from "@/lib/team/onboarding";
-import { PIPELINE_STAGES, type Candidate, type CandidateStage, type ComplianceItem, type Hire, type MonthlyStat, type OnboardingTask, type PipelineStage, type Requisition, type TeamDoc } from "@/lib/team/schema";
+import { PIPELINE_STAGES, type Candidate, type CandidateStage, type ComplianceItem, type Hire, type MonthlyStat, type OnboardingTask, type PipelineStage, type Requisition, type TaskOwner, type TeamDoc } from "@/lib/team/schema";
 
 /**
  * Hiring Team dashboard numbers. Pure functions of the document and today's
@@ -49,6 +49,15 @@ export const daysInStage = (c: Candidate, today: string) => Math.max(0, daysBetw
 
 /** An active candidate with no movement for this long is flagged as stalled. */
 export const STALLED_DAYS = 10;
+
+/** Stalled candidates on open requisitions, longest wait first. */
+export function stalledCandidates(doc: TeamDoc, today: string): { candidate: Candidate; req: Requisition; days: number }[] {
+  const open = new Map(doc.requisitions.filter((r) => r.status === "open").map((r) => [r.id, r]));
+  return doc.candidates
+    .filter((c) => isActiveStage(c.stage) && open.has(c.requisitionId) && daysInStage(c, today) >= STALLED_DAYS)
+    .map((c) => ({ candidate: c, req: open.get(c.requisitionId)!, days: daysInStage(c, today) }))
+    .sort((a, b) => b.days - a.days || a.candidate.name.localeCompare(b.candidate.name));
+}
 
 /**
  * Past its target start with openings left is overdue. Within three weeks of
@@ -113,6 +122,7 @@ export interface AttentionItem {
   compliance: boolean;
   href: string;
   source: "onboarding" | "team";
+  owner: TaskOwner;
   hireId?: string;
   taskId?: string;
 }
@@ -124,13 +134,13 @@ export function attentionItems(doc: TeamDoc, today: string, windowDays = 7): Att
     for (const t of h.tasks) {
       const status = dueStatus(t.dueDate, today, !!t.doneAt, windowDays);
       if (status === "done" || status === "later") continue;
-      items.push({ id: t.id, title: t.title, context: `${h.name}, ${h.role}`, dueDate: t.dueDate, status, compliance: t.compliance, href: `/team/onboarding/#hire-${h.id}`, source: "onboarding", hireId: h.id, taskId: t.id });
+      items.push({ id: t.id, title: t.title, context: `${h.name}, ${h.role}`, dueDate: t.dueDate, status, compliance: t.compliance, href: `/team/onboarding/#hire-${h.id}`, source: "onboarding", owner: t.owner, hireId: h.id, taskId: t.id });
     }
   }
   for (const c of doc.compliance) {
     const status = dueStatus(c.dueDate, today, !!c.doneAt, windowDays);
     if (status === "done" || status === "later") continue;
-    items.push({ id: c.id, title: c.title, context: "Team compliance", dueDate: c.dueDate, status, compliance: true, href: "/team/#compliance", source: "team" });
+    items.push({ id: c.id, title: c.title, context: "Team compliance", dueDate: c.dueDate, status, compliance: true, href: "/team/#compliance", source: "team", owner: c.owner });
   }
   const rank = { overdue: 0, today: 1, soon: 2 } as const;
   return items.sort((a, b) => rank[a.status] - rank[b.status] || a.dueDate.localeCompare(b.dueDate) || Number(b.compliance) - Number(a.compliance));

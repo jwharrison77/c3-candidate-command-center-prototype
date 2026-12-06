@@ -12,6 +12,7 @@ import { allRequisitions, type ReqSummary } from "@/lib/team/derive";
 import { addDays } from "@/lib/team/onboarding";
 import { PRIORITY_LABELS } from "@/lib/team/pipeline";
 import { PRIORITIES, WORKER_TYPES, type Priority, type WorkerType } from "@/lib/team/schema";
+import { canManagePipeline } from "@/lib/team/roles";
 import { useTeam } from "@/lib/team/store";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +29,7 @@ const matches = (s: ReqSummary, f: Filter) =>
   f === "all" ? true : f === "open" ? s.req.status === "open" : f === "at-risk" ? s.health === "at-risk" || s.health === "overdue" : s.req.status === f;
 
 export function TeamRequisitionsView() {
-  const { doc, today } = useTeam();
+  const { doc, today, viewer } = useTeam();
   const [filter, setFilter] = useState<Filter>("all");
   const [adding, setAdding] = useState(false);
   if (!doc)
@@ -46,15 +47,23 @@ export function TeamRequisitionsView() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid gap-1">
           <h1 className="text-3xl font-semibold tracking-tight">Requisitions</h1>
-          <p className="text-muted-foreground">Every approved role, most at risk first. Open one to work its candidate pipeline.</p>
+          <p className="text-muted-foreground">
+            {viewer.role === "hr-admin"
+              ? "Every approved role, most at risk first. Open one to work its candidate pipeline."
+              : viewer.role === "recruiter"
+                ? "The roles you're recruiting for, most at risk first. Open one to work its candidate pipeline."
+                : "Your open roles, most at risk first. Open one to see where each candidate stands."}
+          </p>
         </div>
-        <Button size="lg" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
-          <Plus aria-hidden="true" />
-          New Requisition
-        </Button>
+        {canManagePipeline(viewer) ? (
+          <Button size="lg" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
+            <Plus aria-hidden="true" />
+            New Requisition
+          </Button>
+        ) : null}
       </div>
 
-      {adding ? <NewRequisitionForm onCancel={() => setAdding(false)} /> : null}
+      {adding && canManagePipeline(viewer) ? <NewRequisitionForm onCancel={() => setAdding(false)} /> : null}
 
       <div role="group" aria-label="Show" className="inline-flex w-fit flex-wrap rounded-lg bg-muted p-1">
         {(Object.keys(FILTERS) as Filter[]).map((f) => (
@@ -81,8 +90,14 @@ export function TeamRequisitionsView() {
         </ul>
       ) : (
         <div className="grid gap-1 rounded-lg border border-dashed bg-card p-4">
-          <p className="font-medium">No requisitions match this filter</p>
-          <p className="text-muted-foreground">Choose All to see every requisition, or use New Requisition to open a role.</p>
+          <p className="font-medium">{all.length ? "No requisitions match this filter" : "No requisitions yet"}</p>
+          <p className="text-muted-foreground">
+            {all.length
+              ? "Choose All to see every requisition."
+              : canManagePipeline(viewer)
+                ? "Use New Requisition to open a role."
+                : "Requisitions appear here once HR or a recruiter opens a role for you."}
+          </p>
         </div>
       )}
     </div>

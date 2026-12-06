@@ -11,6 +11,8 @@ export const STORAGE_KEYS = {
   demoSession: "c3.demo",
   /** sessionStorage: the Hiring Team demo document, kept for this tab only. */
   teamSession: "c3.team.v1",
+  /** sessionStorage: which Hiring Team role the demo is viewed as. */
+  teamViewer: "c3.team.viewer.v1",
 } as const;
 
 /** Raw text persistence for the versioned document. */
@@ -127,6 +129,14 @@ export function writeTeamSession(raw: string | null): void {
   if (!ss) return;
   if (raw === null) ss.removeItem(STORAGE_KEYS.teamSession);
   else ss.setItem(STORAGE_KEYS.teamSession, raw);
+}
+
+export function readTeamViewer(): string | null {
+  return safeSessionStorage()?.getItem(STORAGE_KEYS.teamViewer) ?? null;
+}
+
+export function writeTeamViewer(raw: string): void {
+  safeSessionStorage()?.setItem(STORAGE_KEYS.teamViewer, raw);
 }
 
 /** Subscribe to changes made to the document in another tab. */

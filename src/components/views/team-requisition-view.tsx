@@ -25,6 +25,7 @@ import { candidatesFor, daysInStage, isActiveStage, openings, reqSummary, STALLE
 import { addDays } from "@/lib/team/onboarding";
 import { REQ_STATUS_LABELS, STAGE_LABELS } from "@/lib/team/pipeline";
 import { CANDIDATE_SOURCES, PIPELINE_STAGES, type Candidate, type CandidateSource, type CandidateStage, type Requisition } from "@/lib/team/schema";
+import { canManagePipeline, canSee } from "@/lib/team/roles";
 import { useTeam } from "@/lib/team/store";
 
 const serverHistory = (): NavHistory => ({ current: null, previous: null });
@@ -40,7 +41,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** /team/requisition/?id=<id>. The id is read in the browser, like the opportunity page. */
 export function TeamRequisitionView() {
-  const { doc, today, setReqStatus, addOpening, moveCandidate } = useTeam();
+  const { doc, fullDoc, viewer, today, setReqStatus, addOpening, moveCandidate } = useTeam();
   const { announce } = useC3();
   const id = useSearchParams().get("id");
   const back = useBackLink(id);
@@ -77,6 +78,23 @@ export function TeamRequisitionView() {
     </Link>
   );
 
+  const hidden = !req && id ? fullDoc?.requisitions.find((r) => r.id === id) : undefined;
+  if (hidden) {
+    return (
+      <div className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] gap-4">
+        {backLink}
+        <h1 className="text-3xl font-semibold tracking-tight">Not in your requisitions</h1>
+        <p>
+          {hidden.title} belongs to {viewer.role === "recruiter" ? `recruiter ${hidden.recruiter}` : `hiring manager ${hidden.hiringManager}`}. Switch to HR
+          Admin above to see every requisition, or go to your own.
+        </p>
+        <Button asChild size="lg" className="w-fit">
+          <Link href="/team/requisitions/">Go to Requisitions</Link>
+        </Button>
+      </div>
+    );
+  }
+
   if (!req) {
     return (
       <div className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] gap-4">
@@ -93,6 +111,7 @@ export function TeamRequisitionView() {
   const summary = reqSummary(doc, req, today);
   const candidates = candidatesFor(doc, req.id);
   const left = openings(req);
+  const manage = canManagePipeline(viewer);
 
   const requestMove = (c: Candidate, to: CandidateStage) => {
     setError(null);
@@ -127,25 +146,27 @@ export function TeamRequisitionView() {
             <WorkerPill type={req.workerType} />
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {req.status !== "filled" ? (
-            <Button size="lg" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
-              <UserPlus aria-hidden="true" />
-              Add Candidate
-            </Button>
-          ) : null}
-          <ReqActions
-            req={req}
-            onStatus={(s) => {
-              setReqStatus(req.id, s);
-              announce(s === "on-hold" ? "Requisition put on hold" : "Requisition reopened");
-            }}
-            onAddOpening={() => {
-              addOpening(req.id);
-              announce("Opening added");
-            }}
-          />
-        </div>
+        {manage ? (
+          <div className="flex flex-wrap gap-2">
+            {req.status !== "filled" ? (
+              <Button size="lg" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
+                <UserPlus aria-hidden="true" />
+                Add Candidate
+              </Button>
+            ) : null}
+            <ReqActions
+              req={req}
+              onStatus={(s) => {
+                setReqStatus(req.id, s);
+                announce(s === "on-hold" ? "Requisition put on hold" : "Requisition reopened");
+              }}
+              onAddOpening={() => {
+                addOpening(req.id);
+                announce("Opening added");
+              }}
+            />
+          </div>
+        ) : null}
       </div>
 
       <dl className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-4 text-sm sm:grid-cols-3 lg:grid-cols-6 md:p-5">
@@ -190,7 +211,8 @@ export function TeamRequisitionView() {
             Candidate pipeline
           </h2>
           <p className="text-sm text-muted-foreground">
-            Use Move To on a card to change its stage. Anyone without movement for {STALLED_DAYS} days or more is marked Stalled.
+            {manage ? "Use Move To on a card to change its stage." : "Read only: the recruiter moves candidates, and you can see where each one stands."} Anyone
+            without movement for {STALLED_DAYS} days or more is marked Stalled.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -208,7 +230,7 @@ export function TeamRequisitionView() {
                 {inStage.length ? (
                   <ul className="grid gap-2">
                     {inStage.map((c) => (
-                      <CandidateCard key={c.id} candidate={c} today={today} canHire={left > 0} onMove={requestMove} />
+                      <CandidateCard key={c.id} candidate={c} today={today} canHire={left > 0} onMove={manage ? requestMove : undefined} />
                     ))}
                   </ul>
                 ) : (
@@ -220,7 +242,12 @@ export function TeamRequisitionView() {
         </div>
       </section>
 
-      <ClosedCandidates candidates={candidates.filter((c) => !isActiveStage(c.stage))} today={today} canHire={left > 0} onMove={requestMove} />
+      <ClosedCandidates
+        candidates={candidates.filter((c) => !isActiveStage(c.stage))}
+        today={today}
+        canHire={left > 0}
+        onMove={manage ? requestMove : undefined}
+      />
 
       <HireDialog
         candidate={hiring}
@@ -314,24 +341,31 @@ function CandidateCard({
   candidate: Candidate;
   today: string;
   canHire: boolean;
-  onMove: (c: Candidate, to: CandidateStage) => void;
+  /** Left out when the viewer can't move candidates. */
+  onMove?: (c: Candidate, to: CandidateStage) => void;
   headingLevel?: 3 | 4;
 }) {
+  const { viewer } = useTeam();
   const Heading = headingLevel === 3 ? "h3" : "h4";
+  const checklist = c.stage === "hired" && c.hireId && canSee(viewer, "onboarding");
+  const menu = c.stage !== "hired" && onMove;
   return (
     <li className="grid gap-2 rounded-lg border bg-card p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="grid min-w-0 gap-0.5">
-          <Heading className="font-semibold break-words">{c.name}</Heading>
+          {/* With nothing to press on the card, the name takes focus after a move. */}
+          <Heading className="font-semibold break-words" tabIndex={menu || checklist ? undefined : -1} data-cand-focus={menu || checklist ? undefined : c.id}>
+            {c.name}
+          </Heading>
           <p className="text-sm text-muted-foreground">
             {c.source} · <span className="whitespace-nowrap">Applied {formatShortDay(c.appliedAt)}</span>
           </p>
         </div>
-        {c.stage === "hired" ? null : <CandidateMenu candidate={c} canHire={canHire} onMove={onMove} />}
+        {menu ? <CandidateMenu candidate={c} canHire={canHire} onMove={menu} /> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <StagePill candidate={c} today={today} />
-        {c.stage === "hired" && c.hireId ? (
+        {checklist ? (
           <Link
             data-cand-focus={c.id}
             href={`/team/onboarding/#hire-${c.hireId}`}
@@ -419,7 +453,7 @@ function ClosedCandidates({
   candidates: Candidate[];
   today: string;
   canHire: boolean;
-  onMove: (c: Candidate, to: CandidateStage) => void;
+  onMove?: (c: Candidate, to: CandidateStage) => void;
 }) {
   const order: CandidateStage[] = ["hired", "withdrew", "not-selected"];
   const sorted = [...candidates].sort((a, b) => order.indexOf(a.stage) - order.indexOf(b.stage) || b.stageChangedAt.localeCompare(a.stageChangedAt));

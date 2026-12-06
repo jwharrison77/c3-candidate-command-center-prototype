@@ -10,8 +10,16 @@ import { useC3 } from "@/lib/store/context";
 import { hireProgress, taskStatus } from "@/lib/team/derive";
 import { addDays, OWNER_LABELS, PHASE_LABELS, TEMPLATES } from "@/lib/team/onboarding";
 import { ONBOARDING_PHASES, WORKER_TYPES, type Hire, type WorkerType } from "@/lib/team/schema";
+import { canAddHire, canCheckTask, type Role } from "@/lib/team/roles";
 import { useTeam } from "@/lib/team/store";
 import { cn } from "@/lib/utils";
+
+const INTROS: Record<Role, string> = {
+  "hr-admin": "Every new employee and contractor, from signed offer to their 90-day review.",
+  recruiter: "",
+  "hiring-manager": "Your new hires, from signed offer to their 90-day review. Check off the tasks you own; the rest show who's responsible.",
+  it: "Equipment and access tasks for every new hire. Other teams' tasks are left out of this view.",
+};
 
 type Filter = "all" | "employee" | "contractor" | "overdue";
 const FILTERS: Record<Filter, string> = { all: "All", employee: "Employees", contractor: "Contractors", overdue: "Has Overdue" };
@@ -29,7 +37,7 @@ function useHireHash(): string | null {
 }
 
 export function TeamOnboardingView() {
-  const { doc, today } = useTeam();
+  const { doc, today, viewer } = useTeam();
   const [filter, setFilter] = useState<Filter>("all");
   const [adding, setAdding] = useState(false);
   const [justAdded, setJustAdded] = useState<string | null>(null);
@@ -54,15 +62,17 @@ export function TeamOnboardingView() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid gap-1">
           <h1 className="text-3xl font-semibold tracking-tight">Onboarding</h1>
-          <p className="text-muted-foreground">Every new employee and contractor, from signed offer to their 90-day review.</p>
+          <p className="text-muted-foreground">{INTROS[viewer.role]}</p>
         </div>
-        <Button size="lg" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
-          <UserPlus aria-hidden="true" />
-          Add New Hire
-        </Button>
+        {canAddHire(viewer) ? (
+          <Button size="lg" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
+            <UserPlus aria-hidden="true" />
+            Add New Hire
+          </Button>
+        ) : null}
       </div>
 
-      {adding ? (
+      {adding && canAddHire(viewer) ? (
         <NewHireForm
           onDone={(id) => {
             setAdding(false);
@@ -97,23 +107,31 @@ export function TeamOnboardingView() {
       ) : (
         <div className="grid gap-1 rounded-lg border border-dashed bg-card p-4">
           <p className="font-medium">No one matches this filter</p>
-          <p className="text-muted-foreground">Choose All to see everyone, or use Add New Hire to start a checklist.</p>
+          <p className="text-muted-foreground">
+            {doc.hires.length
+              ? "Choose All to see everyone."
+              : viewer.role === "hiring-manager"
+                ? "You have no new hires yet. Their checklists appear here once a recruiter hires someone for one of your requisitions."
+                : "No one is onboarding right now. Checklists appear here when someone is hired."}
+          </p>
         </div>
       )}
 
-      <SectionCard id="why" title="Why employees and contractors get different checklists">
-        <ul className="grid list-disc gap-2 pl-5">
-          <li>Employees complete Form I-9 to confirm they can work in the US: Section 1 by their first day, and the employer verifies documents within 3 business days. They also give a Form W-4 for payroll withholding and enroll in benefits.</li>
-          <li>Contractors aren&apos;t on payroll, so there&apos;s no I-9 or W-4. They give a Form W-9 so the company can file Form 1099-NEC, and the role gets a worker classification review first, because treating an employee as a contractor brings back taxes and penalties.</li>
-          <li>Deadlines come from the start date. The I-9 counts business days, and state rules, like new-hire reporting, vary. These are illustrative defaults, not legal advice.</li>
-        </ul>
-      </SectionCard>
+      {viewer.role === "it" ? null : (
+        <SectionCard id="why" title="Why employees and contractors get different checklists">
+          <ul className="grid list-disc gap-2 pl-5">
+            <li>Employees complete Form I-9 to confirm they can work in the US: Section 1 by their first day, and the employer verifies documents within 3 business days. They also give a Form W-4 for payroll withholding and enroll in benefits.</li>
+            <li>Contractors aren&apos;t on payroll, so there&apos;s no I-9 or W-4. They give a Form W-9 so the company can file Form 1099-NEC, and the role gets a worker classification review first, because treating an employee as a contractor brings back taxes and penalties.</li>
+            <li>Deadlines come from the start date. The I-9 counts business days, and state rules, like new-hire reporting, vary. These are illustrative defaults, not legal advice.</li>
+          </ul>
+        </SectionCard>
+      )}
     </div>
   );
 }
 
 function HireCard({ hire, defaultOpen }: { hire: Hire; defaultOpen: boolean }) {
-  const { today, toggleTask } = useTeam();
+  const { today, toggleTask, viewer } = useTeam();
   const { announce } = useC3();
   const [open, setOpen] = useState(defaultOpen);
   const p = hireProgress(hire, today);
@@ -177,13 +195,15 @@ function HireCard({ hire, defaultOpen }: { hire: Hire; defaultOpen: boolean }) {
                 <ul className="grid gap-2">
                   {tasks.map((t) => {
                     const status = taskStatus(t, today);
+                    const mine = canCheckTask(viewer, t);
                     return (
                       <li key={t.id} className={cn("grid gap-2 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start", t.doneAt && "bg-surface")}>
-                        <label className="flex min-h-11 cursor-pointer items-start gap-3">
+                        <label className={cn("flex min-h-11 items-start gap-3", mine ? "cursor-pointer" : "cursor-not-allowed")}>
                           <input
                             type="checkbox"
                             className="mt-1 size-5 shrink-0 accent-[var(--insight)]"
                             checked={!!t.doneAt}
+                            disabled={!mine}
                             onChange={() => {
                               const r = toggleTask(hire.id, t.id);
                               if (r) announce(r.done ? `${r.title}: done` : `${r.title}: not done`);
@@ -193,7 +213,8 @@ function HireCard({ hire, defaultOpen }: { hire: Hire; defaultOpen: boolean }) {
                             <span className={cn("font-medium", t.doneAt && "text-muted-foreground line-through")}>{t.title}</span>
                             {t.detail ? <span className="text-sm text-muted-foreground">{t.detail}</span> : null}
                             <span className="text-sm text-muted-foreground">
-                              {OWNER_LABELS[t.owner]} · Due {formatDay(t.dueDate)}
+                              {OWNER_LABELS[t.owner]}
+                              {mine ? "" : " (View Only)"} · Due {formatDay(t.dueDate)}
                             </span>
                           </span>
                         </label>
