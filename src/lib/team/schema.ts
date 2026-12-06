@@ -1,0 +1,121 @@
+import { z } from "zod";
+
+/**
+ * Hiring Team workspace (demo). A separate document from the candidate one:
+ * an internal HR or recruiting team's requisitions, new hires and their
+ * onboarding checklists, team-level compliance dates, and monthly history.
+ *
+ * Dates are plain calendar dates (YYYY-MM-DD) in the browser's time zone,
+ * because onboarding deadlines are counted in days, not hours.
+ */
+
+export const TEAM_SCHEMA_VERSION = 1;
+
+export const WORKER_TYPES = ["employee", "contractor"] as const;
+export const REQ_STATUSES = ["open", "on-hold", "filled"] as const;
+export const PRIORITIES = ["critical", "high", "normal"] as const;
+export const PIPELINE_STAGES = ["applied", "screening", "interviewing", "offer"] as const;
+export const ONBOARDING_PHASES = ["before-start", "day-1", "week-1", "day-30", "day-60", "day-90"] as const;
+export const TASK_OWNERS = ["hr", "manager", "it", "finance", "new-hire"] as const;
+export const TASK_KINDS = ["document", "compliance", "equipment", "access", "training", "check-in"] as const;
+export const CADENCES = ["one-time", "monthly", "quarterly", "annual"] as const;
+
+export type WorkerType = (typeof WORKER_TYPES)[number];
+export type ReqStatus = (typeof REQ_STATUSES)[number];
+export type Priority = (typeof PRIORITIES)[number];
+export type PipelineStage = (typeof PIPELINE_STAGES)[number];
+export type OnboardingPhase = (typeof ONBOARDING_PHASES)[number];
+export type TaskOwner = (typeof TASK_OWNERS)[number];
+export type TaskKind = (typeof TASK_KINDS)[number];
+export type Cadence = (typeof CADENCES)[number];
+
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a YYYY-MM-DD date");
+const count = z.number().int().min(0);
+
+export const requisitionSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  department: z.string().min(1),
+  hiringManager: z.string().min(1),
+  recruiter: z.string().min(1),
+  location: z.string().min(1),
+  workerType: z.enum(WORKER_TYPES),
+  headcount: z.number().int().min(1),
+  filled: count,
+  priority: z.enum(PRIORITIES),
+  status: z.enum(REQ_STATUSES),
+  openedAt: date,
+  targetStartDate: date,
+  pipeline: z.object({ applied: count, screening: count, interviewing: count, offer: count }),
+  offersAccepted: count,
+  offersDeclined: count,
+});
+export type Requisition = z.infer<typeof requisitionSchema>;
+
+export const onboardingTaskSchema = z.object({
+  id: z.string().min(1),
+  phase: z.enum(ONBOARDING_PHASES),
+  title: z.string().min(1),
+  detail: z.string().optional(),
+  owner: z.enum(TASK_OWNERS),
+  kind: z.enum(TASK_KINDS),
+  /** A legal or regulatory deadline, shown with a Compliance badge. */
+  compliance: z.boolean(),
+  dueDate: date,
+  doneAt: date.optional(),
+});
+export type OnboardingTask = z.infer<typeof onboardingTaskSchema>;
+
+export const hireSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  role: z.string().min(1),
+  department: z.string().min(1),
+  manager: z.string().min(1),
+  workerType: z.enum(WORKER_TYPES),
+  startDate: date,
+  /** Contract end date, for contractors. */
+  endDate: date.optional(),
+  requisitionId: z.string().optional(),
+  tasks: z.array(onboardingTaskSchema),
+});
+export type Hire = z.infer<typeof hireSchema>;
+
+export const complianceItemSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  detail: z.string(),
+  cadence: z.enum(CADENCES),
+  owner: z.enum(TASK_OWNERS),
+  dueDate: date,
+  doneAt: date.optional(),
+});
+export type ComplianceItem = z.infer<typeof complianceItemSchema>;
+
+export const monthlyStatSchema = z.object({
+  /** YYYY-MM */
+  month: z.string().regex(/^\d{4}-\d{2}$/),
+  hires: count,
+  avgDaysToFill: z.number().min(0),
+});
+export type MonthlyStat = z.infer<typeof monthlyStatSchema>;
+
+export const teamDocSchema = z.object({
+  schemaVersion: z.literal(TEAM_SCHEMA_VERSION),
+  company: z.string().min(1),
+  requisitions: z.array(requisitionSchema),
+  hires: z.array(hireSchema),
+  compliance: z.array(complianceItemSchema),
+  /** Oldest first. The last entry is the current month. */
+  history: z.array(monthlyStatSchema),
+});
+export type TeamDoc = z.infer<typeof teamDocSchema>;
+
+export function parseTeamJson(raw: string): TeamDoc | null {
+  try {
+    const parsed = teamDocSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}

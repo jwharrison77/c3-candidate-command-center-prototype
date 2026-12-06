@@ -14,6 +14,7 @@ C³ is a candidate-side job search dashboard: pipeline board, Today view, interv
 - **Hide comp**: the header toggle or `Shift+H` replaces every compensation value with "Hidden", which helps when screen sharing.
 - **Collapsible sidebar**: on desktop, **Collapse Sidebar** at the bottom of the navigation rail shrinks it to icons, which gives the Pipeline board more room. The choice is remembered.
 - **Demo mode**: open `?demo=1` or use the switch in Settings to explore fictional data. Demo mode never writes to storage.
+- **Hiring Team demo**: [/team/](https://jwharrison77.github.io/c3-candidate-command-center-prototype/team/), or **Hiring Team (Demo)** in the sidebar (on phones, Settings). A preview of C³ for an internal HR or recruiting team: a hiring dashboard (what needs attention, metrics by month, quarter and year, hiring needs, trends and a compliance calendar) and onboarding checklists that differ for employees and contractors. It uses a fictional company, keeps changes for the current tab only, and never touches your job search data. See the [product brief](docs/hiring-team-brief.md). Code lives in `src/lib/team/`, `src/components/team/` and the `team-*` views.
 
 ## Local development
 

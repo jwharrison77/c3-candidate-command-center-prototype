@@ -12,6 +12,8 @@ const PAGES: [string, string][] = [
   ["Resumes", "/resumes/?demo=1"],
   ["Settings", "/settings/?demo=1"],
   ["Today (empty)", "/"],
+  ["Hiring dashboard", "/team/"],
+  ["Onboarding", "/team/onboarding/#hire-hire-jordan"],
 ];
 
 async function seriousViolations(page: Page) {
