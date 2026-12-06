@@ -69,6 +69,81 @@ test("adding a contractor builds the contractor checklist: a W-9, no I-9", async
   await expect(page.locator("li[id^=hire-]")).toHaveCount(3);
 });
 
+test("a requisition's pipeline moves candidates, and hiring one starts their onboarding", async ({ page }) => {
+  await page.goto("/team/");
+  await page.locator("#needs").getByRole("link", { name: "HRIS Analyst" }).click();
+  await expect(page).toHaveURL(/\/team\/requisition\/\?id=req-hris$/);
+  await expect(page.getByRole("heading", { level: 1, name: "HRIS Analyst" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to Hiring Dashboard" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Requisitions" })).toHaveAttribute("aria-current", "page");
+
+  // Add a candidate: they start in Applied.
+  await page.getByRole("button", { name: "Add Candidate" }).click();
+  const form = page.locator("#add-candidate");
+  await form.getByRole("button", { name: "Add Candidate" }).click();
+  await expect(form.getByText("Enter the candidate's name.")).toBeVisible();
+  await form.getByLabel("Name (required)").fill("Test Candidate");
+  await form.getByRole("button", { name: "Add Candidate" }).click();
+  await expect(liveRegion(page)).toHaveText("Test Candidate added to Applied");
+  const applied = page.locator("section[aria-labelledby=col-applied]");
+  await expect(applied.getByRole("heading", { name: "Test Candidate" })).toBeVisible();
+
+  // Move with the menu, no dragging needed. Focus follows the card.
+  await page.getByRole("button", { name: "Move Test Candidate to another stage" }).click();
+  await page.getByRole("menuitem", { name: "Screening" }).click();
+  await expect(liveRegion(page)).toHaveText("Test Candidate moved to Screening");
+  await expect(page.locator("section[aria-labelledby=col-screening]").getByRole("heading", { name: "Test Candidate" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Move Test Candidate to another stage" })).toBeFocused();
+
+  // Hire the person with the offer. The requisition fills and onboarding begins.
+  const offer = page.locator("section[aria-labelledby=col-offer] li").first();
+  const name = (await offer.getByRole("heading").textContent())!;
+  await offer.getByRole("button", { name: /Move .* to another stage/ }).click();
+  await page.getByRole("menuitem", { name: "Hired" }).click();
+  const dialog = page.getByRole("dialog", { name: `Hire ${name}?` });
+  await expect(dialog.getByLabel("Start Date (required)")).toBeFocused();
+  await dialog.getByRole("button", { name: "Hire and Start Onboarding" }).click();
+  await expect(liveRegion(page)).toHaveText(`${name} hired. Onboarding checklist created`);
+  await expect(page.locator("#decided")).toContainText(name);
+  await expect(page.getByText("Filled", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Candidate" })).toBeHidden();
+
+  await page.getByRole("link", { name: "Open Checklist" }).click();
+  await expect(page).toHaveURL(/\/team\/onboarding\/#hire-hire-/);
+  const card = page.locator("li[id^=hire-]", { hasText: name });
+  await expect(card.getByRole("button", { name: "Hide Checklist" })).toBeVisible();
+  await expect(card).toContainText("HRIS Analyst");
+  await expect(card).toContainText("Form I-9 Section 1 completed");
+});
+
+test("the requisitions list filters, and a new requisition opens its empty pipeline", async ({ page }) => {
+  await page.goto("/team/requisitions/");
+  await expect(page.getByRole("heading", { level: 1, name: "Requisitions" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Requisitions" }).getByRole("listitem")).toHaveCount(8);
+  await page.getByRole("button", { name: /^Filled/ }).click();
+  await expect(page.getByRole("list", { name: "Requisitions" }).getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: /^At Risk or Late/ }).click();
+  await expect(page.getByRole("list", { name: "Requisitions" })).toContainText("Past Target Start");
+
+  await page.getByRole("button", { name: "New Requisition" }).click();
+  const form = page.locator("#new-req");
+  await form.getByRole("button", { name: "Open Requisition" }).click();
+  await expect(form.getByLabel("Job Title (required)")).toBeFocused();
+  await form.getByLabel("Job Title (required)").fill("Lab Technician");
+  await form.getByLabel("Department (required)").fill("Laboratory");
+  await form.getByLabel("Hiring Manager (required)").fill("Renata Okafor");
+  await form.getByLabel("Recruiter (required)").fill("Milo Vance");
+  await form.getByLabel("Location (required)").fill("Onsite, Dayton, OH");
+  await form.getByRole("button", { name: "Open Requisition" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Lab Technician" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to Requisitions" })).toBeVisible();
+  await expect(page.locator("section[aria-labelledby=col-applied]")).toContainText("No one in Applied yet.");
+
+  await page.getByRole("button", { name: "Put on Hold" }).click();
+  await expect(liveRegion(page)).toHaveText("Requisition put on hold");
+  await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
+});
+
 test("the workspace switch moves between the job search and the demo, without touching job search data", async ({ page }) => {
   const doc = seedDoc();
   await seedLocal(page, doc);
@@ -92,7 +167,7 @@ test.describe("phones", () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
 
   test("team pages fit at 320px and the tab bar links back to the job search", async ({ page }) => {
-    for (const url of ["/team/", "/team/onboarding/"]) {
+    for (const url of ["/team/", "/team/onboarding/", "/team/requisitions/", "/team/requisition/?id=req-csr"]) {
       await page.goto(url);
       await expect(page.locator("main h1")).toBeVisible();
       const show = page.getByRole("button", { name: "Show Checklist" });
@@ -100,7 +175,7 @@ test.describe("phones", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     }
     const tabs = page.locator("nav[aria-label=Main]:visible").getByRole("link");
-    await expect(tabs).toHaveText(["Dashboard", "Onboarding", "Job Search"]);
+    await expect(tabs).toHaveText(["Home", "Requisitions", "Onboarding", "Job Search"]);
   });
 
   test("Settings opens the Hiring Team demo on phones", async ({ page }) => {

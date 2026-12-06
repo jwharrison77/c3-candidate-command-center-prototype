@@ -1,5 +1,15 @@
 import { addDays, createHire, toDateString } from "@/lib/team/onboarding";
-import { TEAM_SCHEMA_VERSION, type ComplianceItem, type Hire, type MonthlyStat, type Requisition, type TeamDoc } from "@/lib/team/schema";
+import {
+  CANDIDATE_SOURCES,
+  TEAM_SCHEMA_VERSION,
+  type Candidate,
+  type CandidateStage,
+  type ComplianceItem,
+  type Hire,
+  type MonthlyStat,
+  type Requisition,
+  type TeamDoc,
+} from "@/lib/team/schema";
 
 /**
  * Fictional hiring team for the demo: a 600-person healthcare services
@@ -46,6 +56,61 @@ function hire(
   };
 }
 
+const FIRST = ["Avery", "Blake", "Camila", "Darius", "Elena", "Farah", "Gideon", "Hana", "Isaac", "Jules", "Keira", "Luca", "Maya", "Nico", "Olive", "Parker", "Quinn", "Rosa", "Silas", "Tess", "Umar", "Vera", "Wes", "Ximena", "Yusuf", "Zara"];
+const LAST = ["Ashford", "Bellamy", "Calloway", "Dunmore", "Everly", "Fontaine", "Greer", "Hartwell", "Iverson", "Jansen", "Kowal", "Lockhart", "Marlow", "Navarro", "Oakes", "Pemberton", "Quill", "Rowan", "Sterling", "Thorne", "Underhill", "Valez", "Whitmore", "Yardley"];
+
+/**
+ * Invented candidates for each requisition: how many sit in each stage, with
+ * varied time in stage so some look stalled. Names are made up and unique.
+ */
+function candidates(today: string, hires: Hire[]): Candidate[] {
+  const plan: [string, Partial<Record<CandidateStage, number>>][] = [
+    ["req-rn-lead", { applied: 4, screening: 3, interviewing: 2, offer: 1 }],
+    ["req-payroll", { applied: 5, screening: 2, interviewing: 2 }],
+    ["req-hris", { applied: 3, screening: 2, interviewing: 1, offer: 1 }],
+    ["req-csr", { applied: 6, screening: 3, interviewing: 2, offer: 1, "not-selected": 2 }],
+    ["req-data-eng", { applied: 3, screening: 2, interviewing: 1 }],
+    ["req-coder", { applied: 3, screening: 1, interviewing: 1, withdrew: 2 }],
+    ["req-trainer", { applied: 2, screening: 1 }],
+    ["req-benefits", { "not-selected": 3 }],
+  ];
+  const stageIndex: Record<CandidateStage, number> = { applied: 0, screening: 1, interviewing: 2, offer: 3, hired: 4, "not-selected": 2, withdrew: 3 };
+  const out: Candidate[] = [];
+  let n = 0;
+  plan.forEach(([requisitionId, counts], r) => {
+    for (const [stage, count] of Object.entries(counts) as [CandidateStage, number][]) {
+      for (let i = 0; i < count; i++, n++) {
+        const inStage = ((n * 5 + r * 3) % 13) + 1;
+        const stageChangedAt = addDays(today, -inStage);
+        out.push({
+          id: `cand-${n + 1}`,
+          requisitionId,
+          name: `${FIRST[n % FIRST.length]} ${LAST[(n * 7 + r) % LAST.length]}`,
+          source: CANDIDATE_SOURCES[(n + r) % CANDIDATE_SOURCES.length],
+          stage,
+          appliedAt: addDays(stageChangedAt, -(stageIndex[stage] * 6 + 2)),
+          stageChangedAt,
+        });
+      }
+    }
+  });
+  // People already hired came through the pipeline too.
+  for (const h of hires) {
+    if (!h.requisitionId) continue;
+    out.push({
+      id: `cand-${h.id}`,
+      requisitionId: h.requisitionId,
+      name: h.name,
+      source: "Referral",
+      stage: "hired",
+      appliedAt: addDays(h.startDate, -40),
+      stageChangedAt: addDays(h.startDate, -14),
+      hireId: h.id,
+    });
+  }
+  return out;
+}
+
 function history(now: Date): MonthlyStat[] {
   // Twelve months, oldest first, ending with the current month.
   const hires = [9, 11, 8, 14, 12, 10, 15, 13, 11, 16, 12, 7];
@@ -67,14 +132,14 @@ export function buildTeamSeed(now: Date = new Date()): TeamDoc {
   const today = toDateString(now);
 
   const requisitions: Requisition[] = [
-    req(today, { id: "req-rn-lead", title: "Charge Nurse, Infusion Center", department: "Clinical Operations", hiringManager: "Renata Okafor", recruiter: "Milo Vance", location: "Columbus, OH", workerType: "employee", headcount: 3, filled: 1, priority: "critical", status: "open", openedDaysAgo: 52, targetInDays: -4, pipeline: { applied: 64, screening: 18, interviewing: 6, offer: 1 }, offersAccepted: 1, offersDeclined: 1 }),
-    req(today, { id: "req-payroll", title: "Payroll Specialist", department: "Finance", hiringManager: "Grant Holloway", recruiter: "Ava Lindqvist", location: "Remote, US", workerType: "employee", headcount: 1, filled: 0, priority: "high", status: "open", openedDaysAgo: 34, targetInDays: 12, pipeline: { applied: 88, screening: 14, interviewing: 4, offer: 0 }, offersAccepted: 0, offersDeclined: 0 }),
-    req(today, { id: "req-hris", title: "HRIS Analyst", department: "People Operations", hiringManager: "Dana Whitlock", recruiter: "Ava Lindqvist", location: "Hybrid, Columbus, OH", workerType: "employee", headcount: 1, filled: 0, priority: "high", status: "open", openedDaysAgo: 21, targetInDays: 35, pipeline: { applied: 41, screening: 9, interviewing: 3, offer: 1 }, offersAccepted: 0, offersDeclined: 0 }),
-    req(today, { id: "req-csr", title: "Patient Support Representative", department: "Patient Services", hiringManager: "Lena Fairbanks", recruiter: "Milo Vance", location: "Onsite, Dayton, OH", workerType: "employee", headcount: 6, filled: 4, priority: "normal", status: "open", openedDaysAgo: 40, targetInDays: 20, pipeline: { applied: 132, screening: 22, interviewing: 8, offer: 2 }, offersAccepted: 4, offersDeclined: 1 }),
-    req(today, { id: "req-data-eng", title: "Data Engineer (Contract)", department: "Technology", hiringManager: "Omar Castellano", recruiter: "Priya Natarajan", location: "Remote, US", workerType: "contractor", headcount: 2, filled: 1, priority: "normal", status: "open", openedDaysAgo: 18, targetInDays: 14, pipeline: { applied: 27, screening: 7, interviewing: 2, offer: 0 }, offersAccepted: 1, offersDeclined: 0 }),
-    req(today, { id: "req-coder", title: "Medical Coder", department: "Revenue Cycle", hiringManager: "Imani Rusk", recruiter: "Priya Natarajan", location: "Remote, US", workerType: "employee", headcount: 2, filled: 0, priority: "high", status: "open", openedDaysAgo: 61, targetInDays: 6, pipeline: { applied: 35, screening: 6, interviewing: 1, offer: 0 }, offersAccepted: 0, offersDeclined: 2 }),
-    req(today, { id: "req-trainer", title: "Clinical Systems Trainer (Contract)", department: "Technology", hiringManager: "Omar Castellano", recruiter: "Priya Natarajan", location: "Hybrid, Columbus, OH", workerType: "contractor", headcount: 1, filled: 0, priority: "normal", status: "on-hold", openedDaysAgo: 30, targetInDays: 45, pipeline: { applied: 12, screening: 3, interviewing: 0, offer: 0 }, offersAccepted: 0, offersDeclined: 0 }),
-    req(today, { id: "req-benefits", title: "Benefits Coordinator", department: "People Operations", hiringManager: "Dana Whitlock", recruiter: "Ava Lindqvist", location: "Hybrid, Columbus, OH", workerType: "employee", headcount: 1, filled: 1, priority: "normal", status: "filled", openedDaysAgo: 47, targetInDays: -2, pipeline: { applied: 53, screening: 11, interviewing: 4, offer: 1 }, offersAccepted: 1, offersDeclined: 0 }),
+    req(today, { id: "req-rn-lead", title: "Charge Nurse, Infusion Center", department: "Clinical Operations", hiringManager: "Renata Okafor", recruiter: "Milo Vance", location: "Columbus, OH", workerType: "employee", headcount: 3, filled: 1, priority: "critical", status: "open", openedDaysAgo: 52, targetInDays: -4, offersAccepted: 1, offersDeclined: 1 }),
+    req(today, { id: "req-payroll", title: "Payroll Specialist", department: "Finance", hiringManager: "Grant Holloway", recruiter: "Ava Lindqvist", location: "Remote, US", workerType: "employee", headcount: 1, filled: 0, priority: "high", status: "open", openedDaysAgo: 34, targetInDays: 12, offersAccepted: 0, offersDeclined: 0 }),
+    req(today, { id: "req-hris", title: "HRIS Analyst", department: "People Operations", hiringManager: "Dana Whitlock", recruiter: "Ava Lindqvist", location: "Hybrid, Columbus, OH", workerType: "employee", headcount: 1, filled: 0, priority: "high", status: "open", openedDaysAgo: 21, targetInDays: 35, offersAccepted: 0, offersDeclined: 0 }),
+    req(today, { id: "req-csr", title: "Patient Support Representative", department: "Patient Services", hiringManager: "Lena Fairbanks", recruiter: "Milo Vance", location: "Onsite, Dayton, OH", workerType: "employee", headcount: 6, filled: 4, priority: "normal", status: "open", openedDaysAgo: 40, targetInDays: 20, offersAccepted: 4, offersDeclined: 1 }),
+    req(today, { id: "req-data-eng", title: "Data Engineer (Contract)", department: "Technology", hiringManager: "Omar Castellano", recruiter: "Priya Natarajan", location: "Remote, US", workerType: "contractor", headcount: 2, filled: 1, priority: "normal", status: "open", openedDaysAgo: 18, targetInDays: 14, offersAccepted: 1, offersDeclined: 0 }),
+    req(today, { id: "req-coder", title: "Medical Coder", department: "Revenue Cycle", hiringManager: "Imani Rusk", recruiter: "Priya Natarajan", location: "Remote, US", workerType: "employee", headcount: 2, filled: 0, priority: "high", status: "open", openedDaysAgo: 61, targetInDays: 6, offersAccepted: 0, offersDeclined: 2 }),
+    req(today, { id: "req-trainer", title: "Clinical Systems Trainer (Contract)", department: "Technology", hiringManager: "Omar Castellano", recruiter: "Priya Natarajan", location: "Hybrid, Columbus, OH", workerType: "contractor", headcount: 1, filled: 0, priority: "normal", status: "on-hold", openedDaysAgo: 30, targetInDays: 45, offersAccepted: 0, offersDeclined: 0 }),
+    req(today, { id: "req-benefits", title: "Benefits Coordinator", department: "People Operations", hiringManager: "Dana Whitlock", recruiter: "Ava Lindqvist", location: "Hybrid, Columbus, OH", workerType: "employee", headcount: 1, filled: 1, priority: "normal", status: "filled", openedDaysAgo: 47, targetInDays: -2, offersAccepted: 1, offersDeclined: 0 }),
   ];
 
   const hires: Hire[] = [
@@ -102,5 +167,5 @@ export function buildTeamSeed(now: Date = new Date()): TeamDoc {
     { id: "eeo1", title: "EEO-1 Component 1 report", detail: "Required for private employers with 100 or more employees. The filing window opens each spring", cadence: "annual", owner: "hr", dueDate: nextDate(today, 6, 1) },
   ];
 
-  return { schemaVersion: TEAM_SCHEMA_VERSION, company: COMPANY, requisitions, hires, compliance, history: history(now) };
+  return { schemaVersion: TEAM_SCHEMA_VERSION, company: COMPANY, requisitions, candidates: candidates(today, hires), hires, compliance, history: history(now) };
 }

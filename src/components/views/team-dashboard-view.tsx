@@ -3,48 +3,31 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  AlarmClock,
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
-  CircleCheck,
+  BriefcaseBusiness,
   ClipboardCheck,
-  Flame,
-  Pause,
   TriangleAlert,
-  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Pill } from "@/components/c3/badges";
-import { CompliancePill, DuePill, formatDay, formatLongDay, SectionCard, WorkerPill } from "@/components/team/parts";
+import { CompliancePill, DuePill, formatDay, formatLongDay, SectionCard } from "@/components/team/parts";
+import { ReqCard } from "@/components/team/req-card";
 import { TrendChart } from "@/components/team/trend-chart";
 import { useC3 } from "@/lib/store/context";
 import {
   attentionItems,
   hiringNeeds,
-  openings,
   PERIOD_LABELS,
   PERIODS,
   periodMetrics,
   teamMetrics,
   upcomingCompliance,
   type Period,
-  type ReqHealth,
 } from "@/lib/team/derive";
 import { OWNER_LABELS } from "@/lib/team/onboarding";
-import type { Priority } from "@/lib/team/schema";
 import { useTeam } from "@/lib/team/store";
 import { cn } from "@/lib/utils";
-
-const HEALTH: Record<ReqHealth, { tone: "stale" | "hold" | "win" | "chip"; icon: LucideIcon; label: string }> = {
-  overdue: { tone: "stale", icon: AlarmClock, label: "Past Target Start" },
-  "at-risk": { tone: "hold", icon: TriangleAlert, label: "At Risk" },
-  "on-track": { tone: "win", icon: CircleCheck, label: "On Track" },
-  "on-hold": { tone: "chip", icon: Pause, label: "On Hold" },
-  filled: { tone: "win", icon: CircleCheck, label: "Filled" },
-};
-
-const PRIORITY: Record<Priority, string> = { critical: "Critical", high: "High Priority", normal: "Normal Priority" };
 
 /** The arrow shows the direction; the colour and words say whether that's good. */
 function Metric({ label, value, note, trend, direction }: { label: string; value: string; note: string; trend?: "good" | "bad" | "neutral"; direction?: "up" | "down" }) {
@@ -102,12 +85,20 @@ export function TeamDashboardView() {
           <h1 className="text-3xl font-semibold tracking-tight">Hiring dashboard</h1>
           <p className="text-muted-foreground">{doc.company}: what needs attention today, this week and this quarter.</p>
         </div>
-        <Button asChild variant="outline" size="lg">
-          <Link href="/team/onboarding/">
-            <ClipboardCheck aria-hidden="true" />
-            Go to Onboarding
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="lg">
+            <Link href="/team/requisitions/">
+              <BriefcaseBusiness aria-hidden="true" />
+              Go to Requisitions
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="lg">
+            <Link href="/team/onboarding/">
+              <ClipboardCheck aria-hidden="true" />
+              Go to Onboarding
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <SectionCard
@@ -199,52 +190,9 @@ export function TeamDashboardView() {
       <SectionCard id="needs" title="Hiring needs" description="Open requisitions, most at risk first. At risk means the target start is within 3 weeks with no offer out.">
         {needs.length ? (
           <ul className="grid gap-3 md:grid-cols-2">
-            {needs.map(({ req, health, daysOpen }) => {
-              const h = HEALTH[health];
-              return (
-                <li key={req.id} className="grid content-start gap-3 rounded-lg border p-4">
-                  <div className="grid gap-0.5">
-                    <h3 className="font-semibold">{req.title}</h3>
-                    <p className="text-sm text-muted-foreground">
-                      {req.department} · {req.location}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Pill tone={h.tone} icon={h.icon}>{h.label}</Pill>
-                    {req.priority === "normal" ? null : (
-                      <Pill tone={req.priority === "critical" ? "stale" : "hold"} icon={Flame}>{PRIORITY[req.priority]}</Pill>
-                    )}
-                    <WorkerPill type={req.workerType} />
-                  </div>
-                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                    <div>
-                      <dt className="text-muted-foreground">Open Positions</dt>
-                      <dd className="tabular font-medium">
-                        {openings(req)} of {req.headcount}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Days Open</dt>
-                      <dd className="tabular font-medium">{daysOpen}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Target Start</dt>
-                      <dd className="font-medium">{formatDay(req.targetStartDate)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Recruiter</dt>
-                      <dd className="font-medium">{req.recruiter}</dd>
-                    </div>
-                  </dl>
-                  <p className="text-sm text-muted-foreground">
-                    <span className="sr-only">Pipeline: </span>
-                    <span className="tabular">
-                      {req.pipeline.applied} applied, {req.pipeline.screening} screening, {req.pipeline.interviewing} interviewing, {req.pipeline.offer} {req.pipeline.offer === 1 ? "offer" : "offers"}
-                    </span>
-                  </p>
-                </li>
-              );
-            })}
+            {needs.map((summary) => (
+              <ReqCard key={summary.req.id} summary={summary} />
+            ))}
           </ul>
         ) : (
           <p className="text-muted-foreground">No open requisitions. New ones will appear here with their pipeline.</p>

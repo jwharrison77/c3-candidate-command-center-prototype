@@ -9,12 +9,16 @@ import { z } from "zod";
  * because onboarding deadlines are counted in days, not hours.
  */
 
-export const TEAM_SCHEMA_VERSION = 1;
+/** 2: candidates are records, and pipeline counts are worked out from them. */
+export const TEAM_SCHEMA_VERSION = 2;
 
 export const WORKER_TYPES = ["employee", "contractor"] as const;
 export const REQ_STATUSES = ["open", "on-hold", "filled"] as const;
 export const PRIORITIES = ["critical", "high", "normal"] as const;
+/** Active stages, in order, then the two ways a candidate leaves the pipeline without being hired. */
 export const PIPELINE_STAGES = ["applied", "screening", "interviewing", "offer"] as const;
+export const CANDIDATE_STAGES = [...PIPELINE_STAGES, "hired", "not-selected", "withdrew"] as const;
+export const CANDIDATE_SOURCES = ["Career Site", "LinkedIn", "Referral", "Job Board", "Agency", "Internal"] as const;
 export const ONBOARDING_PHASES = ["before-start", "day-1", "week-1", "day-30", "day-60", "day-90"] as const;
 export const TASK_OWNERS = ["hr", "manager", "it", "finance", "new-hire"] as const;
 export const TASK_KINDS = ["document", "compliance", "equipment", "access", "training", "check-in"] as const;
@@ -24,6 +28,8 @@ export type WorkerType = (typeof WORKER_TYPES)[number];
 export type ReqStatus = (typeof REQ_STATUSES)[number];
 export type Priority = (typeof PRIORITIES)[number];
 export type PipelineStage = (typeof PIPELINE_STAGES)[number];
+export type CandidateStage = (typeof CANDIDATE_STAGES)[number];
+export type CandidateSource = (typeof CANDIDATE_SOURCES)[number];
 export type OnboardingPhase = (typeof ONBOARDING_PHASES)[number];
 export type TaskOwner = (typeof TASK_OWNERS)[number];
 export type TaskKind = (typeof TASK_KINDS)[number];
@@ -46,11 +52,25 @@ export const requisitionSchema = z.object({
   status: z.enum(REQ_STATUSES),
   openedAt: date,
   targetStartDate: date,
-  pipeline: z.object({ applied: count, screening: count, interviewing: count, offer: count }),
+  /** Offers answered so far, including ones from before these candidates. */
   offersAccepted: count,
   offersDeclined: count,
 });
 export type Requisition = z.infer<typeof requisitionSchema>;
+
+export const candidateSchema = z.object({
+  id: z.string().min(1),
+  requisitionId: z.string().min(1),
+  name: z.string().min(1),
+  source: z.enum(CANDIDATE_SOURCES),
+  stage: z.enum(CANDIDATE_STAGES),
+  appliedAt: date,
+  /** When the candidate entered the current stage, for time in stage. */
+  stageChangedAt: date,
+  /** Set when hired, linking to the onboarding record. */
+  hireId: z.string().optional(),
+});
+export type Candidate = z.infer<typeof candidateSchema>;
 
 export const onboardingTaskSchema = z.object({
   id: z.string().min(1),
@@ -104,6 +124,7 @@ export const teamDocSchema = z.object({
   schemaVersion: z.literal(TEAM_SCHEMA_VERSION),
   company: z.string().min(1),
   requisitions: z.array(requisitionSchema),
+  candidates: z.array(candidateSchema),
   hires: z.array(hireSchema),
   compliance: z.array(complianceItemSchema),
   /** Oldest first. The last entry is the current month. */

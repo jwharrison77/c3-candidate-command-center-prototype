@@ -23,6 +23,7 @@ export const PAGE_LABELS: Record<string, string> = {
   "/resumes/": "Resumes",
   "/settings/": "Settings",
   "/team/": "Hiring Dashboard",
+  "/team/requisitions/": "Requisitions",
   "/team/onboarding/": "Onboarding",
 };
 
@@ -89,13 +90,16 @@ export function backTarget(history: NavHistory, here: string): string | null {
 
 const stripHash = (path: string) => path.split("#")[0];
 
+/** Detail pages, where the ?id= is part of which page it is. */
+const ID_PAGES = ["/opportunity/", "/team/requisition/"];
+
 /**
- * What makes two paths the same page: the route, plus the id on an
- * opportunity page. Other query values (like demo=1) and the hash don't count.
+ * What makes two paths the same page: the route, plus the id on a detail
+ * page. Other query values (like demo=1) and the hash don't count.
  */
 function pageKey(path: string): string {
-  const pathname = stripHash(path).split("?")[0];
-  const id = opportunityIdFrom(path);
+  const [pathname, rest = ""] = stripHash(path).split("?");
+  const id = ID_PAGES.includes(pathname) ? new URLSearchParams(rest).get("id") : null;
   return id ? `${pathname}?id=${id}` : pathname;
 }
 

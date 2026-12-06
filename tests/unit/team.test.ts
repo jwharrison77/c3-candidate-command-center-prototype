@@ -66,11 +66,11 @@ describe("seed and metrics", () => {
   it("rates requisition health from the target start and offers", () => {
     const base = doc.requisitions[0];
     const r = (patch: Partial<Requisition>): Requisition => ({ ...base, status: "open", headcount: 2, filled: 0, ...patch });
-    expect(reqHealth(r({ targetStartDate: "2026-12-01" }), TODAY)).toBe("overdue");
-    expect(reqHealth(r({ targetStartDate: "2026-12-20", pipeline: { ...base.pipeline, offer: 0 } }), TODAY)).toBe("at-risk");
-    expect(reqHealth(r({ targetStartDate: "2026-12-20", pipeline: { ...base.pipeline, offer: 1 } }), TODAY)).toBe("on-track");
-    expect(reqHealth(r({ filled: 2 }), TODAY)).toBe("filled");
-    expect(reqHealth(r({ status: "on-hold" }), TODAY)).toBe("on-hold");
+    expect(reqHealth(r({ targetStartDate: "2026-12-01" }), TODAY, 1)).toBe("overdue");
+    expect(reqHealth(r({ targetStartDate: "2026-12-20" }), TODAY, 0)).toBe("at-risk");
+    expect(reqHealth(r({ targetStartDate: "2026-12-20" }), TODAY, 1)).toBe("on-track");
+    expect(reqHealth(r({ filled: 2 }), TODAY, 0)).toBe("filled");
+    expect(reqHealth(r({ status: "on-hold" }), TODAY, 0)).toBe("on-hold");
   });
 
   it("summarizes periods with a hire-weighted time to fill", () => {

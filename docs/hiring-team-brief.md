@@ -24,6 +24,7 @@ At a mid-size employer, the people who hire and onboard track their work across 
 - **Needs attention:** one list, most urgent first, combining onboarding tasks and team compliance dates. Overdue items with a legal deadline are marked Compliance.
 - **Metrics by period:** hires and average days to fill for this month, 3 months or 12 months, each compared with the period before. Also open positions, offer acceptance, people starting in 14 days, and overdue items.
 - **Hiring needs:** open requisitions ranked by risk. "At risk" means the target start is within 3 weeks with no offer out. "Past target start" means it's already late.
+- **Requisitions with their own pipelines:** each requisition has an Applied, Screening, Interviewing and Offer board. Cards show time in stage and are marked Stalled after 10 days without movement. A Move To menu changes the stage without dragging. Moving someone to Hired asks for a start date, creates their onboarding checklist, fills an opening, and marks the requisition filled at headcount. The dashboard funnel and At Risk ratings are counted from these candidates.
 - **Onboarding:** a checklist per new hire, from signed offer to the 90-day review, with deadlines calculated from the start date. **Employees and contractors get different checklists**:
   - Employees: Form I-9 (Section 1 by day 1, Section 2 within 3 business days), Form W-4, state forms, benefits, and the state new-hire report.
   - Contractors: a worker classification review, Form W-9 for 1099-NEC reporting, a contract and insurance, and access with an end date. No I-9 or W-4.
@@ -50,7 +51,7 @@ Deliberately left out of the prototype, with reasons:
 
 - **Multiple users, roles and audit logs.** These are essential in production but need a server, sign-in and secure storage. The prototype keeps fictional data in one browser tab.
 - **Integrations with the ATS, HR system and payroll.** In production, requisitions, hires and pipeline counts would sync from those systems instead of being entered twice.
-- **Applicant tracking inside the dashboard.** The candidate side of C³ already shows how a pipeline board would work. For an HR team it should come from the ATS.
+- **Full applicant tracking.** The pipelines track stage and time in stage only: no resumes, interview feedback or scorecards. In production those would stay in the ATS, and the pipeline would sync from it.
 
 ## Risks and how the design handles them
 
@@ -60,7 +61,6 @@ Deliberately left out of the prototype, with reasons:
 
 ## Next steps
 
-1. Requisitions with their own candidate pipelines, reusing the candidate board.
-2. Roles: an HR admin view, a hiring manager view (just their hires), and an IT view (just equipment and access).
-3. Rules per state for new-hire reporting and required training, with the source and date of each rule shown.
-4. Monthly and yearly reports for HR leaders, exportable for audits.
+1. Roles: an HR admin view, a hiring manager view (just their hires), and an IT view (just equipment and access).
+2. Rules per state for new-hire reporting and required training, with the source and date of each rule shown.
+3. Monthly and yearly reports for HR leaders, exportable for audits.

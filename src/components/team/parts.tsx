@@ -25,6 +25,8 @@ const dateFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "sho
 const longDateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 export const formatDay = (s: string) => dateFmt.format(fromDateString(s));
+const shortDateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+export const formatShortDay = (s: string) => shortDateFmt.format(fromDateString(s));
 export const formatLongDay = (s: string) => longDateFmt.format(fromDateString(s));
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
