@@ -3,7 +3,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { readTeamSession, writeTeamSession } from "@/lib/store/storage";
 import type { ProfileLinks } from "@/lib/links";
-import { assignStep as assignStepIn, createHire, stepById, stepProgress, toDateString, toggleStep as toggleStepIn, type NewHireInput } from "@/lib/team/onboarding";
+import {
+  assignStep as assignStepIn,
+  assignTask as assignTaskIn,
+  createHire,
+  stepById,
+  stepProgress,
+  toDateString,
+  toggleStep as toggleStepIn,
+  toggleTaskDone,
+  type Completion,
+  type NewHireInput,
+} from "@/lib/team/onboarding";
+import { actorName } from "@/lib/team/people";
 import * as pipeline from "@/lib/team/pipeline";
 import type { HireDetails, MoveResult, NewRequisitionInput } from "@/lib/team/pipeline";
 import { parseTeamJson, type CandidateSource, type CandidateStage, type Hire, type ReqStatus, type Requisition, type TeamDoc } from "@/lib/team/schema";
@@ -29,6 +41,7 @@ interface TeamContextValue {
   /** Check a step off or on. Says whether that finished the whole task. */
   toggleStep: (hireId: string, taskId: string, stepId: string) => { done: boolean; title: string; task: string; taskDone: boolean; left: number } | null;
   assignStep: (hireId: string, taskId: string, stepId: string, assignee: string) => void;
+  assignTask: (hireId: string, taskId: string, assignee: string) => void;
   setCandidateLinks: (candidateId: string, links: ProfileLinks) => void;
   addHire: (input: NewHireInput) => Hire;
   addRequisition: (input: NewRequisitionInput) => Requisition | null;
@@ -61,20 +74,20 @@ export function TeamProvider({ children }: { children: ReactNode }) {
     if (doc) writeTeamSession(JSON.stringify(doc));
   }, [doc]);
 
+  const storedViewer = useSyncExternalStore(subscribeViewer, readViewer, serverViewer);
+  const viewer = useMemo(() => (doc ? resolveViewer(doc, storedViewer) : storedViewer), [doc, storedViewer]);
+
+  /** Who is checking something off right now, and when. */
+  const completion = useCallback((d: TeamDoc): Completion => ({ by: actorName(d, viewer), at: new Date().toISOString(), on: today }), [viewer, today]);
+
   const toggleTask = useCallback(
     (hireId: string, taskId: string) => {
       const task = doc?.hires.find((h) => h.id === hireId)?.tasks.find((t) => t.id === taskId);
-      if (!doc || !task) return null;
-      const done = !task.doneAt;
-      setDoc({
-        ...doc,
-        hires: doc.hires.map((h) =>
-          h.id !== hireId ? h : { ...h, tasks: h.tasks.map((t) => (t.id !== taskId ? t : { ...t, doneAt: done ? today : undefined })) },
-        ),
-      });
-      return { done, title: task.title };
+      if (!doc || !task || task.steps?.length) return null;
+      setDoc(pipeline.updateTask(doc, hireId, taskId, (t) => toggleTaskDone(t, completion(doc))));
+      return { done: !task.doneAt, title: task.title };
     },
-    [doc, today],
+    [doc, completion],
   );
 
   const toggleCompliance = useCallback(
@@ -93,12 +106,17 @@ export function TeamProvider({ children }: { children: ReactNode }) {
       const task = doc?.hires.find((h) => h.id === hireId)?.tasks.find((t) => t.id === taskId);
       const step = task && stepById(task, stepId);
       if (!doc || !task || !step) return null;
-      const next = toggleStepIn(task, stepId, today);
+      const next = toggleStepIn(task, stepId, completion(doc));
       setDoc(pipeline.updateTask(doc, hireId, taskId, () => next));
       const p = stepProgress(next);
       return { done: !step.doneAt, title: step.title, task: task.title, taskDone: !!next.doneAt, left: p.total - p.done };
     },
-    [doc, today],
+    [doc, completion],
+  );
+
+  const assignTask = useCallback(
+    (hireId: string, taskId: string, assignee: string) => setDoc((d) => (d ? pipeline.updateTask(d, hireId, taskId, (t) => assignTaskIn(t, assignee)) : d)),
+    [],
   );
 
   const assignStep = useCallback(
@@ -151,14 +169,12 @@ export function TeamProvider({ children }: { children: ReactNode }) {
 
   const reset = useCallback(() => setDoc(buildTeamSeed(new Date())), []);
 
-  const storedViewer = useSyncExternalStore(subscribeViewer, readViewer, serverViewer);
-  const viewer = useMemo(() => (doc ? resolveViewer(doc, storedViewer) : storedViewer), [doc, storedViewer]);
   const scoped = useMemo(() => (doc ? scopeDoc(doc, viewer) : null), [doc, viewer]);
   const setViewer = useCallback((v: Viewer) => writeViewer(v), []);
 
   const value = useMemo(
-    () => ({ doc: scoped, fullDoc: doc, viewer, setViewer, today, toggleTask, toggleCompliance, toggleStep, assignStep, setCandidateLinks, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset }),
-    [scoped, doc, viewer, setViewer, today, toggleTask, toggleCompliance, toggleStep, assignStep, setCandidateLinks, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset],
+    () => ({ doc: scoped, fullDoc: doc, viewer, setViewer, today, toggleTask, toggleCompliance, toggleStep, assignStep, assignTask, setCandidateLinks, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset }),
+    [scoped, doc, viewer, setViewer, today, toggleTask, toggleCompliance, toggleStep, assignStep, assignTask, setCandidateLinks, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset],
   );
   return <TeamContext.Provider value={value}>{children}</TeamContext.Provider>;
 }

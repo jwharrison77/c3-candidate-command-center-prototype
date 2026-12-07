@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { linkList, normalizeUrl, validateLinks } from "@/lib/links";
 import { parseImportJson, planMerge } from "@/lib/merge";
 import { buildSeed } from "@/lib/seed";
-import { assignStep, createHire, stepProgress, toDateString, toggleStep } from "@/lib/team/onboarding";
+import { assignStep, assignTask, createHire, stepProgress, toDateString, toggleStep, toggleTaskDone } from "@/lib/team/onboarding";
+import { actorName, DEPARTMENT_LABELS, directory, withDepartment } from "@/lib/team/people";
 import { addCandidate, moveCandidate, setCandidateLinks } from "@/lib/team/pipeline";
 import { canAssign, canCheckStep, canCheckTask, scopeDoc } from "@/lib/team/roles";
 import { teamDocSchema } from "@/lib/team/schema";
@@ -50,10 +51,15 @@ describe("tasks shared by several teams", () => {
 
   it("is done only when every step is, and undone when one is reopened", () => {
     let t = accounts;
-    for (const s of t.steps!.filter((s) => !s.doneAt)) t = toggleStep(t, s.id, TODAY);
-    expect(t.doneAt).toBe(TODAY);
-    t = toggleStep(t, t.steps![1].id, TODAY);
-    expect(t.doneAt).toBeUndefined();
+    const c = (by: string, minute: number) => ({ by, on: TODAY, at: `${TODAY}T15:${String(minute).padStart(2, "0")}:00.000Z` });
+    t = toggleStep(t, t.steps![1].id, c("Teresa Quintero", 1));
+    t = toggleStep(t, t.steps![2].id, c("Elliot Brandt", 2));
+    // The last step finishes the task, and the task's record is that step's.
+    expect(t).toMatchObject({ doneAt: TODAY, completedBy: "Elliot Brandt", completedAt: `${TODAY}T15:02:00.000Z` });
+    expect(t.steps![1]).toMatchObject({ completedBy: "Teresa Quintero" });
+    t = toggleStep(t, t.steps![1].id, c("Teresa Quintero", 3));
+    expect(t).toMatchObject({ doneAt: undefined, completedBy: undefined, completedAt: undefined });
+    expect(t.steps![1]).toMatchObject({ doneAt: undefined, completedBy: undefined });
     expect(stepProgress(t)).toEqual({ done: 2, total: 3 });
   });
 
@@ -97,6 +103,51 @@ describe("tasks shared by several teams", () => {
     if (!r.ok) return;
     expect(r.hire?.email).toBe("new.person@example.com");
     expect(r.hire?.tasks.find((t) => t.key === "accounts")?.steps?.[0].assignee).toBe("Sam Reyes");
+  });
+});
+
+describe("single tasks, departments and completion records", () => {
+  const doc = buildTeamSeed(NOW);
+  const marco = doc.hires.find((h) => h.id === "hire-marco")!;
+  const byKey = (k: string) => marco.tasks.find((t) => t.key === k)!;
+
+  it("assigns single tasks by default: the manager, the new hire, or the first person in the team", () => {
+    expect(byKey("welcome").assignee).toBe("Renata Okafor");
+    expect(byKey("w4").assignee).toBe("Marco Ellison");
+    expect(byKey("equipment").assignee).toBe("Sam Reyes");
+    expect(byKey("i9-2").assignee).toBe("Teresa Quintero");
+    expect(byKey("accounts").assignee).toBeUndefined();
+    expect(assignTask(byKey("equipment"), "Milo Vance").assignee).toBe("Milo Vance");
+  });
+
+  it("lists everyone by department, with the task owner's department first", () => {
+    const groups = directory(doc, marco, "it");
+    expect(groups.map((g) => DEPARTMENT_LABELS[g.department])).toEqual(["IT", "Hiring Manager", "Recruiting", "HR", "Finance", "New Hire"]);
+    expect(groups[0].people.map((p) => p.name)).toEqual(["Noor Haddad", "Sam Reyes"]);
+    expect(withDepartment(doc, marco, "Milo Vance")).toBe("Milo Vance (Recruiting)");
+    expect(withDepartment(doc, marco, "Renata Okafor")).toBe("Renata Okafor (Hiring Manager)");
+    expect(withDepartment(doc, marco, "Elliot Brandt")).toBe("Elliot Brandt (Finance)");
+    expect(withDepartment(doc, marco, "Marco Ellison")).toBe("Marco Ellison (New Hire)");
+  });
+
+  it("records who checked a task off and when, and clears it when reopened", () => {
+    const c = { by: "Sam Reyes", on: TODAY, at: `${TODAY}T20:41:00.000Z` };
+    const done = toggleTaskDone(byKey("equipment"), c);
+    expect(done).toMatchObject({ doneAt: TODAY, completedBy: "Sam Reyes", completedAt: c.at });
+    expect(toggleTaskDone(done, c)).toMatchObject({ doneAt: undefined, completedBy: undefined, completedAt: undefined });
+  });
+
+  it("credits seeded finished work to whoever it was assigned to", () => {
+    const jordan = doc.hires.find((h) => h.id === "hire-jordan")!;
+    expect(jordan.tasks.find((t) => t.key === "w4")).toMatchObject({ completedBy: "Jordan Pike" });
+    expect(jordan.tasks.find((t) => t.key === "accounts")?.completedBy).toBeTruthy();
+    expect(jordan.tasks.filter((t) => t.doneAt).every((t) => t.completedAt)).toBe(true);
+  });
+
+  it("names the person making a change", () => {
+    expect(actorName(doc, { role: "hiring-manager", person: "Lena Fairbanks" })).toBe("Lena Fairbanks");
+    expect(actorName(doc, { role: "hr-admin" })).toBe("Teresa Quintero");
+    expect(actorName(doc, { role: "it" })).toBe("Sam Reyes");
   });
 });
 

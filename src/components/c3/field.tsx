@@ -109,6 +109,8 @@ export function MoneyInput({ value, onValueChange, onBlur, ...props }: Omit<Reac
 export function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
   return (
     <div className={cn("c3-select-wrap group relative min-w-0", className)}>
+      {/* A long chosen option can run into the padding, so this strip hides it behind the arrow tile. Positioned, so it paints over the select. */}
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-px right-px w-12 rounded-r-lg bg-background" />
       <select {...props} className={cn(controlBase, "c3-select h-11 cursor-pointer appearance-none pr-14 hover:border-insight/60")} />
       <span
         aria-hidden="true"

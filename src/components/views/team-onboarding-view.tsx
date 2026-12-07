@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, NativeSelect, TextInput } from "@/components/c3/field";
 import { CompliancePill, DuePill, formatDay, formatLongDay, RuleNote, SectionCard, WorkerPill, WorkStateField } from "@/components/team/parts";
-import { TaskSteps } from "@/components/team/task-steps";
+import { AssigneeSelect, AssigneeText, CompletedNote, TaskSteps } from "@/components/team/task-steps";
 import { WelcomeEmailButton } from "@/components/team/welcome-email-dialog";
 import { isEmail } from "@/lib/team/welcome-email";
 import { useC3 } from "@/lib/store/context";
@@ -15,7 +15,7 @@ import { hireProgress, taskStatus } from "@/lib/team/derive";
 import { addDays, OWNER_LABELS, PHASE_LABELS, templateFor } from "@/lib/team/onboarding";
 import { stateName, type WorkState } from "@/lib/team/state-rules";
 import { ONBOARDING_PHASES, WORKER_TYPES, type Hire, type WorkerType } from "@/lib/team/schema";
-import { canAddHire, canCheckTask, type Role } from "@/lib/team/roles";
+import { canAddHire, canAssign, canCheckTask, type Role } from "@/lib/team/roles";
 import { useTeam } from "@/lib/team/store";
 import { cn } from "@/lib/utils";
 
@@ -142,7 +142,7 @@ export function TeamOnboardingView() {
 }
 
 function HireCard({ hire, defaultOpen }: { hire: Hire; defaultOpen: boolean }) {
-  const { today, toggleTask, viewer } = useTeam();
+  const { today, toggleTask, assignTask, viewer } = useTeam();
   const { announce } = useC3();
   const [open, setOpen] = useState(defaultOpen);
   const p = hireProgress(hire, today);
@@ -208,6 +208,7 @@ function HireCard({ hire, defaultOpen }: { hire: Hire; defaultOpen: boolean }) {
                     const status = taskStatus(t, today);
                     const mine = canCheckTask(viewer, t);
                     const stepped = !!t.steps?.length;
+                    const assignable = !stepped && canAssign(viewer);
                     const text = (
                       <span className="grid gap-0.5">
                         <span className={cn("font-medium", t.doneAt && "text-muted-foreground line-through")}>{t.title}</span>
@@ -216,6 +217,8 @@ function HireCard({ hire, defaultOpen }: { hire: Hire; defaultOpen: boolean }) {
                           {stepped ? "Shared by " + [...new Set(t.steps!.map((s) => OWNER_LABELS[s.owner]))].join(", ") : OWNER_LABELS[t.owner] + (mine ? "" : " (View Only)")} · Due{" "}
                           {formatDay(t.dueDate)}
                         </span>
+                        {stepped || assignable ? null : <AssigneeText hire={hire} name={t.assignee} />}
+                        <CompletedNote hire={hire} item={t} />
                       </span>
                     );
                     return (
@@ -249,6 +252,20 @@ function HireCard({ hire, defaultOpen }: { hire: Hire; defaultOpen: boolean }) {
                           // Outside the label, so the source link isn't part of the checkbox's click target.
                           <div className="pl-8 sm:col-span-2">
                             <RuleNote task={t} />
+                          </div>
+                        ) : null}
+                        {assignable ? (
+                          <div className="pl-8 sm:col-span-2 sm:max-w-sm">
+                            <AssigneeSelect
+                              hire={hire}
+                              owner={t.owner}
+                              value={t.assignee}
+                              itemTitle={t.title}
+                              onChange={(name) => {
+                                assignTask(hire.id, t.id, name);
+                                announce(name ? `${t.title} assigned to ${name}` : `${t.title} unassigned`);
+                              }}
+                            />
                           </div>
                         ) : null}
                         {stepped ? (
