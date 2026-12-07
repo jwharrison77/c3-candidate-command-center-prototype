@@ -1,5 +1,5 @@
 import { readTeamViewer, writeTeamViewer } from "@/lib/store/storage";
-import type { OnboardingTask, TeamDoc } from "@/lib/team/schema";
+import type { OnboardingTask, TaskOwner, TaskStep, TeamDoc } from "@/lib/team/schema";
 
 /**
  * Roles in the Hiring Team demo. Each role sees a slice of the same data and
@@ -54,7 +54,8 @@ export function resolveViewer(doc: TeamDoc, viewer: Viewer): Viewer {
   return { role: viewer.role, person: viewer.person && people.includes(viewer.person) ? viewer.person : people[0] };
 }
 
-const IT_OWNED = (t: OnboardingTask) => t.owner === "it";
+/** IT's tasks, plus shared tasks with an IT step, so IT sees the whole handoff. */
+const IT_OWNED = (t: OnboardingTask) => t.owner === "it" || !!t.steps?.some((s) => s.owner === "it");
 
 /**
  * The document as this viewer sees it. Every view and number is worked out
@@ -114,12 +115,20 @@ export const canManagePipeline = (v: Viewer) => v.role === "hr-admin" || v.role 
 /** Start a checklist by hand, without a requisition. */
 export const canAddHire = (v: Viewer) => v.role === "hr-admin";
 
-export function canCheckTask(v: Viewer, t: OnboardingTask): boolean {
+function ownsWork(v: Viewer, owner: TaskOwner): boolean {
   if (v.role === "hr-admin") return true;
-  if (v.role === "hiring-manager") return t.owner === "manager";
-  if (v.role === "it") return t.owner === "it";
+  if (v.role === "hiring-manager") return owner === "manager";
+  if (v.role === "it") return owner === "it";
   return false;
 }
+
+/** Tasks with steps are checked off step by step, so the task itself has no checkbox. */
+export const canCheckTask = (v: Viewer, t: OnboardingTask) => !t.steps?.length && ownsWork(v, t.owner);
+
+export const canCheckStep = (v: Viewer, s: TaskStep) => ownsWork(v, s.owner);
+
+/** Choose who's responsible for a step. */
+export const canAssign = (v: Viewer) => v.role === "hr-admin";
 
 // ---------------------------------------------------------------------------
 // The chosen viewer, kept for this tab and shared by the shell and the pages

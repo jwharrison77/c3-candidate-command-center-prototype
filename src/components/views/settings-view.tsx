@@ -7,6 +7,8 @@ import { SortableList, arrayMove } from "@/components/c3/sortable-list";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Field, TextInput } from "@/components/c3/field";
+import { LinkFields, ProfileLinkList, submitLinks } from "@/components/c3/profile-links";
+import { linkList, type LinkKind, type ProfileLinks } from "@/lib/links";
 import { ImportPanel } from "@/components/c3/import-panel";
 import { AiPromptPanel } from "@/components/c3/ai-prompt-panel";
 import { backupFilename, downloadText } from "@/lib/backup";
@@ -101,6 +103,10 @@ export function SettingsView() {
         <StaleForm key={settings.staleAfterDays} value={settings.staleAfterDays} onSave={(n) => guard((r) => r.updateSettings({ staleAfterDays: n }), () => `Going quiet threshold set to ${n} days`)} />
       </Card>
 
+      <Card id="profile-links" title="Your profile links" description="Keep the links you share with recruiters in one place, ready to copy into applications. They stay in this browser.">
+        <ProfileLinksForm key={JSON.stringify(settings.profileLinks ?? {})} saved={settings.profileLinks ?? {}} onSave={(links) => guard((r) => r.updateSettings({ profileLinks: links }), () => "Profile links saved")} />
+      </Card>
+
       <Card id="workspaces" title="Hiring Team demo" description="A preview of C3 for an internal HR or recruiting team: a hiring dashboard and employee and contractor onboarding, with a fictional company. It doesn't touch your job search data.">
         <Button asChild variant="outline" size="lg" className="w-fit">
           <Link href="/team/">
@@ -156,6 +162,41 @@ export function SettingsView() {
       <p className="text-sm text-muted-foreground">
         C<sup>3</sup> is a personal project. Its design is inspired by ADP, and it is not affiliated with or endorsed by ADP.
       </p>
+    </div>
+  );
+}
+
+function ProfileLinksForm({ saved, onSave }: { saved: ProfileLinks; onSave: (links: ProfileLinks) => void }) {
+  const [values, setValues] = useState<ProfileLinks>(saved);
+  const [errors, setErrors] = useState<Partial<Record<LinkKind, string>>>({});
+  const list = linkList(saved);
+  return (
+    <div className="grid gap-5">
+      {list.length ? (
+        <div className="grid gap-1">
+          <h3 className="text-sm font-semibold">Saved links</h3>
+          <ProfileLinkList links={list} showUrl copy />
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">No links saved yet. Add your LinkedIn, GitHub or portfolio below, and you can copy them from here when you apply.</p>
+      )}
+      <form
+        noValidate
+        className="grid gap-4"
+        aria-label="Profile links"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const links = submitLinks(e.currentTarget, values, setErrors);
+          if (links) onSave(links);
+        }}
+      >
+        <LinkFields values={values} errors={errors} onChange={setValues} />
+        <div className="flex justify-end">
+          <Button type="submit" size="lg">
+            Save Links
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }

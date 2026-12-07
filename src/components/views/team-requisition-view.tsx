@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRightLeft, Check, CircleCheck, ClipboardCheck, Hourglass, Pause, Play, Plus, UserPlus, UserRoundX, UserX } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, Check, CircleCheck, ClipboardCheck, Hourglass, Link2, Pause, Play, Plus, UserPlus, UserRoundX, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -17,12 +17,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Pill } from "@/components/c3/badges";
 import { Field, NativeSelect, TextInput } from "@/components/c3/field";
+import { LinkFields, LinksDialog, ProfileLinkList, submitLinks } from "@/components/c3/profile-links";
+import { linkList, type LinkKind, type ProfileLinks } from "@/lib/links";
 import { formatLongDay, formatShortDay, SectionCard, WorkerPill } from "@/components/team/parts";
 import { HealthPill, PriorityPill } from "@/components/team/req-card";
 import { backTarget, pageLabel, readNavHistory, subscribeNavHistory, type NavHistory } from "@/lib/nav-history";
 import { useC3 } from "@/lib/store/context";
 import { candidatesFor, daysInStage, isActiveStage, openings, reqSummary, STALLED_DAYS } from "@/lib/team/derive";
 import { addDays } from "@/lib/team/onboarding";
+import { isEmail } from "@/lib/team/welcome-email";
 import { REQ_STATUS_LABELS, STAGE_LABELS } from "@/lib/team/pipeline";
 import { CANDIDATE_SOURCES, PIPELINE_STAGES, type Candidate, type CandidateSource, type CandidateStage, type Requisition } from "@/lib/team/schema";
 import { canManagePipeline, canSee } from "@/lib/team/roles";
@@ -347,10 +350,15 @@ function CandidateCard({
   onMove?: (c: Candidate, to: CandidateStage) => void;
   headingLevel?: 3 | 4;
 }) {
-  const { viewer } = useTeam();
+  const { viewer, setCandidateLinks } = useTeam();
+  const { announce } = useC3();
+  const [editing, setEditing] = useState(false);
+  const linksButton = useRef<HTMLButtonElement>(null);
   const Heading = headingLevel === 3 ? "h3" : "h4";
   const checklist = c.stage === "hired" && c.hireId && canSee(viewer, "onboarding");
   const menu = c.stage !== "hired" && onMove;
+  const editLinks = canManagePipeline(viewer);
+  const links = linkList(c.links);
   return (
     <li className="grid gap-2 rounded-lg border bg-card p-3">
       <div className="flex items-start justify-between gap-2">
@@ -363,8 +371,30 @@ function CandidateCard({
             {c.source} · <span className="whitespace-nowrap">Applied {formatShortDay(c.appliedAt)}</span>
           </p>
         </div>
-        {menu ? <CandidateMenu candidate={c} canHire={canHire} onMove={menu} /> : null}
+        <div className="flex shrink-0">
+          {editLinks ? (
+            <Button ref={linksButton} variant="ghost" size="icon" className="text-muted-foreground" aria-label={`Edit links for ${c.name}`} onClick={() => setEditing(true)}>
+              <Link2 aria-hidden="true" />
+            </Button>
+          ) : null}
+          {menu ? <CandidateMenu candidate={c} canHire={canHire} onMove={menu} /> : null}
+        </div>
       </div>
+      <ProfileLinkList links={links} owner={c.name} className="-my-1" />
+      {editLinks && editing ? (
+        <LinksDialog
+          open
+          name={c.name}
+          initial={c.links ?? {}}
+          returnTo={linksButton}
+          onClose={() => setEditing(false)}
+          onSave={(next) => {
+            setCandidateLinks(c.id, next);
+            setEditing(false);
+            announce(`Links saved for ${c.name}`);
+          }}
+        />
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <StagePill candidate={c} today={today} />
         {checklist ? (
@@ -484,6 +514,8 @@ function AddCandidateForm({ reqId, onDone }: { reqId: string; onDone: () => void
   const [name, setName] = useState("");
   const [source, setSource] = useState<CandidateSource>("Career Site");
   const [error, setError] = useState<string>();
+  const [links, setLinks] = useState<ProfileLinks>({});
+  const [linkErrors, setLinkErrors] = useState<Partial<Record<LinkKind, string>>>({});
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -492,7 +524,10 @@ function AddCandidateForm({ reqId, onDone }: { reqId: string; onDone: () => void
       (e.currentTarget.elements.namedItem("name") as HTMLElement | null)?.focus();
       return;
     }
-    addCandidate(reqId, name.trim(), source);
+    setError(undefined);
+    const clean = submitLinks(e.currentTarget, links, setLinkErrors);
+    if (!clean) return;
+    addCandidate(reqId, name.trim(), source, clean);
     announce(`${name.trim()} added to Applied`);
     onDone();
   };
@@ -518,6 +553,10 @@ function AddCandidateForm({ reqId, onDone }: { reqId: string; onDone: () => void
             )}
           </Field>
         </div>
+        <fieldset className="grid min-w-0 gap-3">
+          <legend className="mb-1 font-semibold">Profile links (optional)</legend>
+          <LinkFields values={links} errors={linkErrors} onChange={setLinks} />
+        </fieldset>
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" size="lg" onClick={onDone}>
             Cancel
@@ -543,20 +582,23 @@ function HireDialog({
   req: Requisition;
   today: string;
   returnTo: React.RefObject<HTMLElement | null>;
-  onConfirm: (details: { startDate: string; endDate?: string }) => void;
+  onConfirm: (details: { startDate: string; endDate?: string; email?: string }) => void;
   onCancel: () => void;
 }) {
   const contractor = req.workerType === "contractor";
   const [startDate, setStartDate] = useState(() => addDays(today, 14));
   const [endDate, setEndDate] = useState("");
+  const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<{
     startDate?: string;
     endDate?: string;
+    email?: string;
   }>({});
 
   const clear = () => {
     setStartDate(addDays(today, 14));
     setEndDate("");
+    setEmail("");
     setErrors({});
   };
 
@@ -565,6 +607,7 @@ function HireDialog({
     const next: typeof errors = {};
     if (!startDate) next.startDate = "Choose a start date.";
     if (contractor && endDate && startDate && endDate <= startDate) next.endDate = "The contract should end after it starts.";
+    if (email.trim() && !isEmail(email)) next.email = "Enter an email address, like name@example.com, or leave it empty.";
     setErrors(next);
     const first = Object.keys(next)[0];
     if (first) {
@@ -574,6 +617,7 @@ function HireDialog({
     onConfirm({
       startDate,
       endDate: contractor && endDate ? endDate : undefined,
+      email: email.trim() || undefined,
     });
     clear();
   };
@@ -612,6 +656,9 @@ function HireDialog({
                 {(p) => <TextInput {...p} name="endDate" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />}
               </Field>
             ) : null}
+            <Field label="Personal Email" hint="For the welcome email before their first day. Use a made-up address in this demo." error={errors.email}>
+              {(p) => <TextInput {...p} name="email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />}
+            </Field>
           </div>
           <DialogFooter>
             <Button

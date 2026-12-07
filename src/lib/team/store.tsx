@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { readTeamSession, writeTeamSession } from "@/lib/store/storage";
-import { createHire, toDateString, type NewHireInput } from "@/lib/team/onboarding";
+import type { ProfileLinks } from "@/lib/links";
+import { assignStep as assignStepIn, createHire, stepById, stepProgress, toDateString, toggleStep as toggleStepIn, type NewHireInput } from "@/lib/team/onboarding";
 import * as pipeline from "@/lib/team/pipeline";
 import type { HireDetails, MoveResult, NewRequisitionInput } from "@/lib/team/pipeline";
 import { parseTeamJson, type CandidateSource, type CandidateStage, type Hire, type ReqStatus, type Requisition, type TeamDoc } from "@/lib/team/schema";
@@ -25,11 +26,15 @@ interface TeamContextValue {
   today: string;
   toggleTask: (hireId: string, taskId: string) => { done: boolean; title: string } | null;
   toggleCompliance: (id: string) => { done: boolean; title: string } | null;
+  /** Check a step off or on. Says whether that finished the whole task. */
+  toggleStep: (hireId: string, taskId: string, stepId: string) => { done: boolean; title: string; task: string; taskDone: boolean; left: number } | null;
+  assignStep: (hireId: string, taskId: string, stepId: string, assignee: string) => void;
+  setCandidateLinks: (candidateId: string, links: ProfileLinks) => void;
   addHire: (input: NewHireInput) => Hire;
   addRequisition: (input: NewRequisitionInput) => Requisition | null;
   setReqStatus: (reqId: string, status: Exclude<ReqStatus, "filled">) => void;
   addOpening: (reqId: string) => void;
-  addCandidate: (requisitionId: string, name: string, source: CandidateSource) => void;
+  addCandidate: (requisitionId: string, name: string, source: CandidateSource, links?: ProfileLinks) => void;
   moveCandidate: (candidateId: string, to: CandidateStage, details?: HireDetails) => MoveResult;
   reset: () => void;
 }
@@ -83,13 +88,35 @@ export function TeamProvider({ children }: { children: ReactNode }) {
     [doc, today],
   );
 
+  const toggleStep = useCallback(
+    (hireId: string, taskId: string, stepId: string) => {
+      const task = doc?.hires.find((h) => h.id === hireId)?.tasks.find((t) => t.id === taskId);
+      const step = task && stepById(task, stepId);
+      if (!doc || !task || !step) return null;
+      const next = toggleStepIn(task, stepId, today);
+      setDoc(pipeline.updateTask(doc, hireId, taskId, () => next));
+      const p = stepProgress(next);
+      return { done: !step.doneAt, title: step.title, task: task.title, taskDone: !!next.doneAt, left: p.total - p.done };
+    },
+    [doc, today],
+  );
+
+  const assignStep = useCallback(
+    (hireId: string, taskId: string, stepId: string, assignee: string) =>
+      setDoc((d) => (d ? pipeline.updateTask(d, hireId, taskId, (t) => assignStepIn(t, stepId, assignee)) : d)),
+    [],
+  );
+
+  const setCandidateLinks = useCallback((candidateId: string, links: ProfileLinks) => setDoc((d) => (d ? pipeline.setCandidateLinks(d, candidateId, links) : d)), []);
+
   const addHire = useCallback(
     (input: NewHireInput) => {
-      const created = createHire(input, newId());
+      if (!doc) throw new Error("The demo is still loading");
+      const created = createHire(input, newId(), doc.members);
       setDoc((d) => (d ? { ...d, hires: [created, ...d.hires] } : d));
       return created;
     },
-    [],
+    [doc],
   );
 
   const addRequisition = useCallback(
@@ -107,8 +134,8 @@ export function TeamProvider({ children }: { children: ReactNode }) {
   const addOpening = useCallback((reqId: string) => setDoc((d) => (d ? pipeline.addOpening(d, reqId) : d)), []);
 
   const addCandidate = useCallback(
-    (requisitionId: string, name: string, source: CandidateSource) =>
-      setDoc((d) => (d ? pipeline.addCandidate(d, { requisitionId, name, source }, newId("cand"), today) : d)),
+    (requisitionId: string, name: string, source: CandidateSource, links?: ProfileLinks) =>
+      setDoc((d) => (d ? pipeline.addCandidate(d, { requisitionId, name, source, links }, newId("cand"), today) : d)),
     [today],
   );
 
@@ -130,8 +157,8 @@ export function TeamProvider({ children }: { children: ReactNode }) {
   const setViewer = useCallback((v: Viewer) => writeViewer(v), []);
 
   const value = useMemo(
-    () => ({ doc: scoped, fullDoc: doc, viewer, setViewer, today, toggleTask, toggleCompliance, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset }),
-    [scoped, doc, viewer, setViewer, today, toggleTask, toggleCompliance, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset],
+    () => ({ doc: scoped, fullDoc: doc, viewer, setViewer, today, toggleTask, toggleCompliance, toggleStep, assignStep, setCandidateLinks, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset }),
+    [scoped, doc, viewer, setViewer, today, toggleTask, toggleCompliance, toggleStep, assignStep, setCandidateLinks, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset],
   );
   return <TeamContext.Provider value={value}>{children}</TeamContext.Provider>;
 }
