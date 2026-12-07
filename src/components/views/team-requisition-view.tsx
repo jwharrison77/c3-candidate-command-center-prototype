@@ -18,6 +18,7 @@ import {
 import { Pill } from "@/components/c3/badges";
 import { Field, NativeSelect, TextInput } from "@/components/c3/field";
 import { LinkFields, LinksDialog, ProfileLinkList, submitLinks } from "@/components/c3/profile-links";
+import { NotesButton } from "@/components/team/notes";
 import { linkList, type LinkKind, type ProfileLinks } from "@/lib/links";
 import { formatLongDay, formatShortDay, SectionCard, WorkerPill } from "@/components/team/parts";
 import { HealthPill, PriorityPill } from "@/components/team/req-card";
@@ -406,6 +407,7 @@ function CandidateCard({
             Onboarding Checklist<span className="sr-only">: {c.name}</span>
           </Link>
         ) : null}
+        <NotesButton subject={{ kind: "candidate", id: c.id }} name={c.name} className="-ml-2" />
       </div>
     </li>
   );

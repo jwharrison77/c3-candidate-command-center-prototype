@@ -1,3 +1,4 @@
+import { createNote } from "@/lib/team/notes";
 import { addDays, completeSteps, createHire, toDateString } from "@/lib/team/onboarding";
 import {
   CANDIDATE_SOURCES,
@@ -146,6 +147,21 @@ function linksFor(n: number, name: string): Pick<Candidate, "links"> {
   };
 }
 
+/** A few conversations, so mentions and sharing have something to show. Oldest first. */
+function notes(doc: TeamDoc, now: Date) {
+  const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
+  const pick = (req: string, stage: CandidateStage) => doc.candidates.find((c) => c.requisitionId === req && c.stage === stage)!;
+  const offer = pick("req-csr", "offer");
+  const payroll = pick("req-payroll", "interviewing");
+  const plan: [Parameters<typeof createNote>[1], number][] = [
+    [{ subject: { kind: "hire", id: "hire-jordan" }, author: "Lena Fairbanks", body: "@Teresa Quintero Jordan brought his documents on day 1, but no one has verified the I-9 yet. Can HR finish Section 2 today?" }, 26],
+    [{ subject: { kind: "candidate", id: payroll.id }, author: "Ava Lindqvist", body: `@Grant Holloway ${payroll.name.split(" ")[0]}'s second interview went well. Are you free Thursday for the final round?` }, 20],
+    [{ subject: { kind: "hire", id: "hire-marco" }, author: "Renata Okafor", body: "@Sam Reyes Marco needs a second monitor for the charting station. Can it ship with the laptop?" }, 6],
+    [{ subject: { kind: "candidate", id: offer.id }, author: "Milo Vance", body: `Shared ${offer.name} with @Lena Fairbanks: strong bilingual candidate. Can you confirm the offer by Friday?`, share: true }, 3],
+  ];
+  return plan.map(([input, h], i) => createNote(doc, input, `note-seed-${i + 1}`, hoursAgo(h)));
+}
+
 function history(now: Date): MonthlyStat[] {
   // Twelve months, oldest first, ending with the current month.
   const hires = [9, 11, 8, 14, 12, 10, 15, 13, 11, 16, 12, 7];
@@ -202,5 +218,6 @@ export function buildTeamSeed(now: Date = new Date()): TeamDoc {
     { id: "eeo1", title: "EEO-1 Component 1 report", detail: "Required for private employers with 100 or more employees. The filing window opens each spring", cadence: "annual", owner: "hr", dueDate: nextDate(today, 6, 1) },
   ];
 
-  return { schemaVersion: TEAM_SCHEMA_VERSION, company: COMPANY, members: MEMBERS, requisitions, candidates: candidates(today, hires), hires, compliance, history: history(now) };
+  const doc: TeamDoc = { schemaVersion: TEAM_SCHEMA_VERSION, company: COMPANY, members: MEMBERS, requisitions, candidates: candidates(today, hires), hires, compliance, notes: [], history: history(now) };
+  return { ...doc, notes: notes(doc, now) };
 }

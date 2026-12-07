@@ -40,6 +40,27 @@ export function directory(doc: TeamDoc, hire: Pick<Hire, "name" | "manager">, fi
   return order.map((department) => ({ department, people: people.filter((p) => p.department === department).sort(byName) })).filter((g) => g.people.length);
 }
 
+/** Everyone on staff who can be mentioned or shared with: everyone in the directory but new hires, by name. */
+export function staff(doc: TeamDoc): Person[] {
+  const seen = new Set<string>();
+  const out: Person[] = [];
+  for (const g of directory(doc, { name: "", manager: doc.requisitions[0]?.hiringManager ?? "" })) {
+    if (g.department === "new-hire") continue;
+    for (const p of g.people) {
+      if (!p.name || seen.has(p.name)) continue;
+      seen.add(p.name);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+/** "Sam Reyes (IT)" for anyone on staff, without a hire to look up against. */
+export function staffLabel(doc: TeamDoc, name: string): string {
+  const p = staff(doc).find((x) => x.name === name);
+  return p ? `${name} (${DEPARTMENT_LABELS[p.department]})` : name;
+}
+
 /** A person's department for this hire, or null for someone not in the directory. */
 export function departmentOf(doc: TeamDoc, hire: Pick<Hire, "name" | "manager">, name: string): Department | null {
   if (name === hire.name) return "new-hire";

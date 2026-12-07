@@ -15,10 +15,11 @@ import {
   type Completion,
   type NewHireInput,
 } from "@/lib/team/onboarding";
+import { createNote } from "@/lib/team/notes";
 import { actorName } from "@/lib/team/people";
 import * as pipeline from "@/lib/team/pipeline";
 import type { HireDetails, MoveResult, NewRequisitionInput } from "@/lib/team/pipeline";
-import { parseTeamJson, type CandidateSource, type CandidateStage, type Hire, type ReqStatus, type Requisition, type TeamDoc } from "@/lib/team/schema";
+import { parseTeamJson, type Note, type NoteSubject, type CandidateSource, type CandidateStage, type Hire, type ReqStatus, type Requisition, type TeamDoc } from "@/lib/team/schema";
 import { readViewer, resolveViewer, scopeDoc, serverViewer, subscribeViewer, writeViewer, type Viewer } from "@/lib/team/roles";
 import { buildTeamSeed } from "@/lib/team/seed";
 
@@ -43,6 +44,8 @@ interface TeamContextValue {
   assignStep: (hireId: string, taskId: string, stepId: string, assignee: string) => void;
   assignTask: (hireId: string, taskId: string, assignee: string) => void;
   setCandidateLinks: (candidateId: string, links: ProfileLinks) => void;
+  /** Post a note as the current viewer. Mentions are read from the text. */
+  addNote: (subject: NoteSubject, body: string, share?: boolean) => Note | null;
   addHire: (input: NewHireInput) => Hire;
   addRequisition: (input: NewRequisitionInput) => Requisition | null;
   setReqStatus: (reqId: string, status: Exclude<ReqStatus, "filled">) => void;
@@ -125,6 +128,16 @@ export function TeamProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const addNote = useCallback(
+    (subject: NoteSubject, body: string, share?: boolean) => {
+      if (!doc || !body.trim()) return null;
+      const note = createNote(doc, { subject, author: actorName(doc, viewer), body, share }, newId("note"), new Date().toISOString());
+      setDoc({ ...doc, notes: [...doc.notes, note] });
+      return note;
+    },
+    [doc, viewer],
+  );
+
   const setCandidateLinks = useCallback((candidateId: string, links: ProfileLinks) => setDoc((d) => (d ? pipeline.setCandidateLinks(d, candidateId, links) : d)), []);
 
   const addHire = useCallback(
@@ -173,8 +186,8 @@ export function TeamProvider({ children }: { children: ReactNode }) {
   const setViewer = useCallback((v: Viewer) => writeViewer(v), []);
 
   const value = useMemo(
-    () => ({ doc: scoped, fullDoc: doc, viewer, setViewer, today, toggleTask, toggleCompliance, toggleStep, assignStep, assignTask, setCandidateLinks, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset }),
-    [scoped, doc, viewer, setViewer, today, toggleTask, toggleCompliance, toggleStep, assignStep, assignTask, setCandidateLinks, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset],
+    () => ({ doc: scoped, fullDoc: doc, viewer, setViewer, today, toggleTask, toggleCompliance, toggleStep, assignStep, assignTask, setCandidateLinks, addNote, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset }),
+    [scoped, doc, viewer, setViewer, today, toggleTask, toggleCompliance, toggleStep, assignStep, assignTask, setCandidateLinks, addNote, addHire, addRequisition, setReqStatus, addOpening, addCandidate, moveCandidate, reset],
   );
   return <TeamContext.Provider value={value}>{children}</TeamContext.Provider>;
 }
