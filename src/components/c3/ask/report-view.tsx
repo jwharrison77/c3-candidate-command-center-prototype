@@ -55,7 +55,7 @@ export function ReportView({ report, headingLevel = 3, onPin, onUnpin }: { repor
                 <XAxis dataKey="label" tick={{ fill: "var(--muted-foreground)", fontSize: 14 }} tickLine={false} axisLine={{ stroke: "var(--border)" }} interval="preserveStartEnd" />
                 <YAxis tick={{ fill: "var(--muted-foreground)", fontSize: 14 }} tickLine={false} axisLine={false} width={40} allowDecimals={false} />
                 <Tooltip formatter={(_v, _n, item) => [item.payload.shown, report.valueLabel]} contentStyle={{ background: "var(--popover)", color: "var(--popover-foreground)", borderRadius: 8, border: "1px solid var(--border)" }} />
-                <Line type="monotone" dataKey="value" stroke="var(--chart-accent)" strokeWidth={2} dot={{ r: 4, fill: "var(--chart-accent)", stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={!reduced} />
+                <Line type="linear" dataKey="value" stroke="var(--chart-accent)" strokeWidth={2} dot={{ r: 4, fill: "var(--chart-accent)", stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={!reduced} />
               </LineChart>
             ) : (
               // Horizontal bars, so long group names (resume versions, stages) stay readable.

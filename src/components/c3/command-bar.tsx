@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Briefcase, CalendarPlus, ListChecks, MessageSquarePlus, Plus, Sparkles } from "lucide-react";
+import { ArrowLeft, Briefcase, ChartColumn, CalendarPlus, ListChecks, MessageSquarePlus, Plus, Sparkles } from "lucide-react";
 import { defaultFilter } from "cmdk";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -138,6 +138,17 @@ function CommandBody({ initial }: { initial: View }) {
                     <CommandItem value="Schedule interview" onSelect={() => go({ kind: "pick", purpose: "schedule-interview" })} className={ITEM} disabled={!opps.length}>
                       <CalendarPlus aria-hidden="true" />
                       Schedule Interview
+                    </CommandItem>
+                    <CommandItem
+                      value="Open reports charts built-in custom report"
+                      onSelect={() => {
+                        closeCommand();
+                        router.push("/reports/");
+                      }}
+                      className={ITEM}
+                    >
+                      <ChartColumn aria-hidden="true" />
+                      Open Reports
                     </CommandItem>
                     <CommandItem
                       value="Run pipeline audit check issues"

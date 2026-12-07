@@ -75,7 +75,7 @@ export function builtinReport(doc: C3Document, id: BuiltinId, now: Date): Report
         valueLabel: "Interviews",
         rows,
         summary: total
-          ? `${plural(total, "interview")} in the last 8 weeks. The busiest was the ${busiest.label.toLowerCase()}, with ${busiest.value}.`
+          ? `${plural(total, "interview")} in the last 8 weeks. The busiest was the ${busiest.label.replace(/^Week/, "week")}, with ${busiest.value}.`
           : "No interviews in the last 8 weeks.",
         method: "Interviews that have started, by the week (Monday to Sunday) they took place. Upcoming interviews aren't counted.",
         recordIds: [...new Set(used)],
