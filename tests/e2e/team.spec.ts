@@ -2,21 +2,22 @@ import { expect, test } from "@playwright/test";
 import { liveRegion, readStoredDoc, seedDoc, seedLocal } from "./helpers";
 
 const roleBar = (page: import("@playwright/test").Page) => page.getByRole("region", { name: /^Viewing as/ });
+const dashTab = (page: import("@playwright/test").Page, name: string) => page.getByRole("tab", { name: new RegExp(`^${name}`) });
 
 test("the dashboard shows what needs attention, metrics, needs, trends and compliance", async ({ page }) => {
   await page.goto("/team/");
   await expect(page.getByRole("heading", { level: 1, name: "Hiring dashboard" })).toBeVisible();
+  await dashTab(page, "Needs Attention").click();
   const attention = page.locator("#attention");
-  await expect(attention.getByRole("link", { name: "Form W-9 received" })).toBeVisible();
+  await expect(attention.getByRole("link", { name: /^Form W-9 received ?, Kenji Moreau/ })).toBeVisible();
   await expect(attention).toContainText("Days Overdue");
   await expect(attention).toContainText("Compliance");
 
   // Period buttons change the hires metric.
+  await dashTab(page, "Metrics").click();
   await page.getByRole("button", { name: "Last 12 Months" }).click();
   await expect(page.getByRole("button", { name: "Last 12 Months" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Hires, Last 12 Months")).toBeVisible();
-
-  await expect(page.locator("#needs")).toContainText("Past Target Start");
 
   // The chart has a table view with the same numbers.
   await page.getByRole("button", { name: "Days to Fill", exact: true }).click();
@@ -24,17 +25,58 @@ test("the dashboard shows what needs attention, metrics, needs, trends and compl
   await page.getByRole("button", { name: "Show as Table" }).click();
   await expect(page.locator("#trends table tbody tr")).toHaveCount(12);
 
-  // Compliance items can be marked done, and that's kept for the tab.
+  // Hiring needs are a table, filtered by health.
+  await dashTab(page, "Hiring Needs").click();
+  const needs = page.locator("#needs");
+  await expect(needs.getByRole("table").locator("tbody tr")).toHaveCount(7);
+  await needs.getByRole("group", { name: "Health" }).getByRole("button", { name: /^At Risk/ }).click();
+  await expect(needs.getByRole("table").locator("tbody tr")).toHaveCount(3);
+  await expect(needs.getByRole("table")).not.toContainText("Past Target Start");
+
+  // The compliance calendar groups dates by when they're due. Items can be marked done, and that's kept for the tab.
+  await dashTab(page, "Compliance").click();
+  await expect(page).toHaveURL(/#compliance$/);
+  await expect(page.locator("#compliance").getByRole("heading", { name: /^Overdue/ })).toBeVisible();
   const posters = page.locator("#compliance li", { hasText: "Labor law posters updated" });
   await posters.getByRole("button", { name: /Mark Done/ }).click();
   await expect(liveRegion(page)).toHaveText("Labor law posters updated marked done");
   await page.reload();
+  await expect(page.locator("#compliance").getByRole("heading", { name: /^Done/ })).toBeVisible();
   await expect(page.locator("#compliance li", { hasText: "Labor law posters updated" }).getByRole("button", { name: /Mark Not Done/ })).toBeVisible();
 });
 
-test("an attention item links to the hire's open checklist, where tasks can be checked off", async ({ page }) => {
+test("the overview previews each section, and opens its tab", async ({ page }) => {
   await page.goto("/team/");
-  await page.locator("#attention").getByRole("link", { name: "Form I-9 Section 2 verified" }).click();
+  await expect(page.getByRole("tablist", { name: "Dashboard sections" }).getByRole("tab")).toHaveText([
+    "Overview",
+    /^Needs Attention \d+$/,
+    /^Hiring Needs \d+$/,
+    /^Compliance \d+$/,
+    /^Mentions \d+$/,
+    "Metrics",
+    "Sensitive Data",
+  ]);
+  await expect(dashTab(page, "Overview")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#overview-needs")).toContainText("Most at risk");
+  await expect(page.locator("#overview-compliance")).toContainText("1 overdue");
+
+  // A team compliance date in Needs attention opens the calendar.
+  await page.locator("#overview-compliance").getByRole("button", { name: "Open Compliance" }).click();
+  await expect(dashTab(page, "Compliance")).toHaveAttribute("aria-selected", "true");
+  await expect(dashTab(page, "Compliance")).toBeFocused();
+  await dashTab(page, "Needs Attention").click();
+  await page.locator("#attention").getByRole("button", { name: "Labor law posters updated" }).click();
+  await expect(page.locator("#compliance")).toBeVisible();
+
+  // Arrow keys move between tabs.
+  await dashTab(page, "Compliance").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(dashTab(page, "Mentions")).toBeFocused();
+});
+
+test("an attention item links to the hire's open checklist, where tasks can be checked off", async ({ page }) => {
+  await page.goto("/team/#attention");
+  await page.locator("#attention").getByRole("link", { name: /^Form I-9 Section 2 verified ?, Jordan Pike/ }).click();
   await expect(page).toHaveURL(/\/team\/onboarding\/#hire-hire-jordan$/);
   const jordan = page.locator("#hire-hire-jordan");
   await expect(jordan.getByRole("button", { name: "Hide Checklist" })).toBeVisible();
@@ -72,7 +114,7 @@ test("adding a contractor builds the contractor checklist: a W-9, no I-9", async
 });
 
 test("a requisition's pipeline moves candidates, and hiring one starts their onboarding", async ({ page }) => {
-  await page.goto("/team/");
+  await page.goto("/team/#needs");
   await page.locator("#needs").getByRole("link", { name: "HRIS Analyst" }).click();
   await expect(page).toHaveURL(/\/team\/requisition\/\?id=req-hris$/);
   await expect(page.getByRole("heading", { level: 1, name: "HRIS Analyst" })).toBeVisible();
@@ -180,7 +222,7 @@ test("checklists follow the work state, and each state rule links to its source"
 });
 
 test("metrics switch between cards and graphs, with every number in a table view", async ({ page }) => {
-  await page.goto("/team/");
+  await page.goto("/team/#metrics");
   const metrics = page.getByRole("region", { name: "Metrics" });
   await metrics.getByRole("button", { name: "Graphs" }).click();
   await expect(metrics.getByRole("button", { name: "Graphs" })).toHaveAttribute("aria-pressed", "true");
@@ -348,7 +390,7 @@ test("a candidate is shared with a colleague, who sees it in Mentions for you", 
   await expect(dialog.getByRole("list", { name: `Notes on ${name}` })).toContainText(`Teresa Quintero (HR) shared this`);
   await page.keyboard.press("Escape");
 
-  await page.goto("/team/");
+  await page.goto("/team/#mentions");
   await roleBar(page).getByLabel("Role").selectOption("hiring-manager");
   await roleBar(page).getByLabel("Hiring Manager", { exact: true }).selectOption("Lena Fairbanks");
   const mentions = page.getByRole("region", { name: "Mentions for you" });
@@ -359,7 +401,7 @@ test("a candidate is shared with a colleague, who sees it in Mentions for you", 
 });
 
 test("Mentions for you follows the role you're viewing as", async ({ page }) => {
-  await page.goto("/team/");
+  await page.goto("/team/#mentions");
   const mentions = page.getByRole("region", { name: "Mentions for you" });
   await expect(mentions).toContainText("In this demo, you're viewing as Teresa Quintero.");
   await expect(mentions.getByRole("link", { name: /^Jordan Pike: New hire/ })).toBeVisible();
@@ -371,7 +413,7 @@ test("Mentions for you follows the role you're viewing as", async ({ page }) => 
 });
 
 test("metrics that aren't self-explanatory say how they're calculated, in cards and graphs", async ({ page }) => {
-  await page.goto("/team/");
+  await page.goto("/team/#metrics");
   const metrics = page.getByRole("region", { name: "Metrics" });
   await metrics.getByRole("button", { name: "How Open Positions is calculated" }).click();
   const popover = page.getByRole("dialog");
@@ -390,7 +432,7 @@ test("metrics that aren't self-explanatory say how they're calculated, in cards 
 });
 
 test("the dashboard explains how sensitive data is handled", async ({ page }) => {
-  await page.goto("/team/");
+  await page.goto("/team/#data");
   const section = page.getByRole("region", { name: "How this demo handles sensitive data" });
   await expect(section).toContainText("No sensitive fields.");
   await expect(section).toContainText("Roles are a preview.");
@@ -408,10 +450,18 @@ test.describe("roles", () => {
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "Requisitions" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Onboarding" })).toHaveCount(0);
-    await expect(page.locator("#stalled")).toBeVisible();
-    await expect(page.locator("#attention")).toHaveCount(0);
-    await expect(page.locator("#compliance")).toHaveCount(0);
+    await expect(page.getByRole("tablist", { name: "Dashboard sections" }).getByRole("tab")).toHaveText([
+      "Overview",
+      /^Stalled \d+$/,
+      /^Your Requisitions \d+$/,
+      /^Mentions \d+$/,
+      "Metrics",
+      "Sensitive Data",
+    ]);
+    await expect(page.locator("#overview-stalled")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Your requisitions" })).toBeVisible();
+    await dashTab(page, "Stalled").click();
+    await expect(page.locator("#stalled")).toBeVisible();
 
     await page.goto("/team/requisitions/");
     await expect(page.getByRole("list", { name: "Requisitions" }).getByRole("listitem")).toHaveCount(2);
@@ -447,7 +497,8 @@ test.describe("roles", () => {
     await page.goto("/team/");
     await roleBar(page).getByLabel("Role").selectOption("it");
     await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Requisitions" })).toHaveCount(0);
-    await expect(page.locator("#needs")).toHaveCount(0);
+    await expect(dashTab(page, "Hiring Needs")).toHaveCount(0);
+    await dashTab(page, "Needs Attention").click();
     const items = page.locator("#attention li");
     await expect(items.first()).toBeVisible();
     for (const text of await items.allTextContents()) expect(text).toContain("· IT ·");

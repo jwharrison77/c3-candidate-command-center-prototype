@@ -13,6 +13,8 @@ const PAGES: [string, string][] = [
   ["Settings", "/settings/?demo=1"],
   ["Today (empty)", "/"],
   ["Hiring dashboard", "/team/"],
+  ["Hiring dashboard, hiring needs", "/team/#needs"],
+  ["Hiring dashboard, compliance", "/team/#compliance"],
   ["Onboarding", "/team/onboarding/#hire-hire-jordan"],
   ["Requisitions", "/team/requisitions/"],
   ["State rules", "/team/state-rules/"],
@@ -43,7 +45,7 @@ for (const scheme of ["light", "dark"] as const) {
     }
 
     test("dashboard metric graphs and their table view have no serious violations", async ({ page }) => {
-      await page.goto("/team/");
+      await page.goto("/team/#metrics");
       await expect(page.locator("main h1")).toBeVisible();
       const metrics = page.getByRole("region", { name: "Metrics" });
       await metrics.getByRole("button", { name: "Graphs" }).click();
@@ -55,7 +57,7 @@ for (const scheme of ["light", "dark"] as const) {
     });
 
     test("a metric's How It's Calculated popover has no serious violations", async ({ page }) => {
-      await page.goto("/team/");
+      await page.goto("/team/#metrics");
       const metrics = page.getByRole("region", { name: "Metrics" });
       await metrics.getByRole("button", { name: "Graphs" }).click();
       await metrics.getByRole("button", { name: "How Open positions by health is calculated" }).click();
