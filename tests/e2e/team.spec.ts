@@ -19,7 +19,7 @@ test("the dashboard shows what needs attention, metrics, needs, trends and compl
   await expect(page.locator("#needs")).toContainText("Past Target Start");
 
   // The chart has a table view with the same numbers.
-  await page.getByRole("button", { name: "Days to Fill" }).click();
+  await page.getByRole("button", { name: "Days to Fill", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Average days to fill" })).toBeVisible();
   await page.getByRole("button", { name: "Show as Table" }).click();
   await expect(page.locator("#trends table tbody tr")).toHaveCount(12);
@@ -368,6 +368,25 @@ test("Mentions for you follows the role you're viewing as", async ({ page }) => 
   await expect(mentions.getByRole("link", { name: /^Marco Ellison: New hire/ })).toBeVisible();
   await roleBar(page).getByLabel("Role").selectOption("recruiter");
   await expect(mentions).toContainText("No one has mentioned you yet.");
+});
+
+test("metrics that aren't self-explanatory say how they're calculated, in cards and graphs", async ({ page }) => {
+  await page.goto("/team/");
+  const metrics = page.getByRole("region", { name: "Metrics" });
+  await metrics.getByRole("button", { name: "How Open Positions is calculated" }).click();
+  const popover = page.getByRole("dialog");
+  await expect(popover).toContainText("Requisitions on hold aren't counted here");
+  await page.keyboard.press("Escape");
+  await expect(popover).toBeHidden();
+  await expect(metrics.getByRole("button", { name: "How Open Positions is calculated" })).toBeFocused();
+
+  await metrics.getByRole("button", { name: "Graphs" }).click();
+  await metrics.getByRole("button", { name: "How Open positions by health is calculated" }).click();
+  await expect(page.getByRole("dialog")).toContainText("At Risk: the target start is within 3 weeks and no offer is out.");
+  await page.keyboard.press("Escape");
+  for (const name of ["Hires", "Avg days to fill", "Offer acceptance", "Pipeline across open requisitions", "Onboarding tasks"]) {
+    await expect(metrics.getByRole("button", { name: `How ${name} is calculated` })).toBeVisible();
+  }
 });
 
 test("the dashboard explains how sensitive data is handled", async ({ page }) => {
