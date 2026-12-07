@@ -149,7 +149,7 @@ export function demoTransport(opts: { now?: () => Date; delayMs?: number } = {})
       if (req.tools.some((t) => t.name === "explain_offer_change")) {
         const rows = (jsonAfter(userText(req), "difference):") ?? []) as { field: string; before: string; after: string; difference: string }[];
         const parts = rows.slice(0, 3).map((r) => (/^[+-]/.test(r.difference) ? `${r.field} went from ${r.before} to ${r.after}, a change of ${r.difference}` : `${r.field} changed from ${r.before} to ${r.after}`));
-        const summary = parts.length ? `${parts.join(". ")}.${rows.length > 3 ? ` ${rows.length - 3} other ${rows.length - 3 === 1 ? "field" : "fields"} changed too; see the table.` : ""} Check the table for the exact figures.` : "Nothing in the offer changed.";
+        const summary = parts.length ? `${parts.join(". ")}.${rows.length > 3 ? " Other fields changed too; see the table." : ""} Check the table for the exact figures.` : "Nothing in the offer changed.";
         return message([toolCall("explain_offer_change", { summary })]);
       }
 

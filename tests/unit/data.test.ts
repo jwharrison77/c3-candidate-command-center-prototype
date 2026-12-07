@@ -21,7 +21,7 @@ describe("seed", () => {
     const seed = buildSeed(now);
     const parsed = parseDocumentJson(JSON.stringify(seed));
     expect(parsed.ok).toBe(true);
-    expect(seed.opportunities).toHaveLength(18);
+    expect(seed.opportunities).toHaveLength(19);
     expect(seed.contacts).toHaveLength(6);
     expect(seed.resumeVersions).toHaveLength(3);
     const upcoming = seed.interviews.filter((i) => Date.parse(i.start) > now.getTime());

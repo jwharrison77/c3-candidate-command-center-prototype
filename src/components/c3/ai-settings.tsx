@@ -18,7 +18,7 @@ import {
 import { Field, TextInput } from "@/components/c3/field";
 import { DEFAULT_MODEL } from "@/lib/ai/client";
 import { useAi } from "@/lib/ai/context";
-import { LOG_LIMIT, type LogEntry, type Outcome } from "@/lib/ai/log";
+import { LOG_LIMIT, type LogEntry, type LogKind, type Outcome } from "@/lib/ai/log";
 import { useC3 } from "@/lib/store/context";
 
 /** Settings → AI: the person's own key, the model, and a connection test. */
@@ -150,6 +150,7 @@ export function AiKeySettings() {
   );
 }
 
+const KIND_LABELS: Record<LogKind, string> = { ask: "Ask C3", draft: "Follow-up draft", offer: "Offer explanation", benefits: "Benefits explainer", debrief: "Interview debrief" };
 const OUTCOME_LABELS: Record<Outcome, string> = { shown: "Shown, no decision yet", applied: "Applied", edited: "Edited, then applied", cancelled: "Cancelled" };
 
 /** Settings → AI activity: every AI request, kept in this browser, newest first. */
@@ -221,7 +222,7 @@ function LogRow({ entry: e }: { entry: LogEntry }) {
     <li className="grid gap-1 rounded-lg border p-3 text-sm">
       <p className="flex flex-wrap gap-x-2 text-muted-foreground">
         <time dateTime={e.at}>{format(new Date(e.at), "MMM d, yyyy 'at' h:mm a")}</time>
-        <span>· {e.kind === "draft" ? "Follow-up draft" : "Ask C3"}</span>
+        <span>· {KIND_LABELS[e.kind]}</span>
       </p>
       <p className="font-medium">{e.prompt}</p>
       <p>

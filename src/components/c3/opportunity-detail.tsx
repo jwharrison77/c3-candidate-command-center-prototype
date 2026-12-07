@@ -11,6 +11,8 @@ import {
   Plus,
   Link2,
   Trash2,
+  NotebookPen,
+  Sparkles,
   UserPlus,
   Wallet,
   X,
@@ -77,7 +79,20 @@ import {
   type RoundStatus,
 } from "@/lib/schema";
 import { newId } from "@/lib/store/repository";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { OnboardingChecklist } from "@/components/c3/onboarding/checklist";
+import { BenefitsExplainer, BenefitsView } from "@/components/c3/offers/benefits";
+import { BenchmarksEditor, PayFairnessCard, WhatChanged } from "@/components/c3/offers/offer-panels";
+import { DebriefForm, DebriefSummary } from "@/components/c3/interviews/debrief";
+import { checklistProgress, tasksFor } from "@/lib/onboarding/checklist";
+import { hasOfferStage } from "@/lib/offers";
+import { sensitiveError } from "@/lib/onboarding/sensitive";
 import { useActions, useC3, useDoc, useNow } from "@/lib/store/context";
+
+function progressLabelOf(opp: Opportunity): string | null {
+  const progress = roundProgress(opp);
+  return progress ? `Round ${progress.current} of ${progress.total}` : null;
+}
 
 function Section({ title, id, children, action }: { title: string; id: string; children: ReactNode; action?: ReactNode }) {
   return (
@@ -99,8 +114,11 @@ export function OpportunityDetail({
   showFullPageLink,
   TitleSlot,
   onDeleted,
+  initialTab,
 }: {
   opportunity: Opportunity;
+  /** "onboarding" opens the Onboarding tab, for links from Today. */
+  initialTab?: "onboarding";
   headingLevel?: 1 | 2;
   showFullPageLink?: boolean;
   onDeleted?: () => void;
@@ -114,11 +132,25 @@ export function OpportunityDetail({
   const { requestMove, dialog } = useStageMover();
   const [eventOpen, setEventOpen] = useState(false);
   const [interviewOpen, setInterviewOpen] = useState(false);
+  const [tab, setTab] = useState<string>(initialTab ?? "overview");
   if (!doc) return null;
 
   const stage = findStage(doc, opp.stageId);
   const stale = isStale(doc, opp, now);
-  const progress = roundProgress(opp);
+  const onboardingTasks = tasksFor(doc, opp.id);
+  const showOnboarding = onboardingTasks.length > 0 || stage?.group === "placed";
+  const { done: onboardingDone, total: onboardingTotal } = checklistProgress(doc, opp, now);
+  const overview = (
+    <>
+      <DetailsForm key={opp.id} opp={opp} onStageChange={requestMove} />
+      <RoundsEditor key={`rounds-${opp.id}`} opp={opp} progressLabel={progressLabelOf(opp)} />
+      <InterviewsList opp={opp} now={now} />
+      <ContactsSection opp={opp} />
+      <CompSection key={`comp-${opp.id}-${opp.comp ? "y" : "n"}`} opp={opp} />
+      <Timeline opp={opp} />
+      <DangerZone opp={opp} onDeleted={onDeleted} />
+    </>
+  );
   const H = headingLevel === 1 ? "h1" : "h2";
   const title = (
     <>
@@ -198,13 +230,26 @@ export function OpportunityDetail({
         {dialog}
       </header>
 
-      <DetailsForm key={opp.id} opp={opp} />
-      <RoundsEditor key={`rounds-${opp.id}`} opp={opp} progressLabel={progress ? `Round ${progress.current} of ${progress.total}` : null} />
-      <InterviewsList opp={opp} now={now} />
-      <ContactsSection opp={opp} />
-      <CompSection key={`comp-${opp.id}-${opp.comp ? "y" : "n"}`} opp={opp} />
-      <Timeline opp={opp} />
-      <DangerZone opp={opp} onDeleted={onDeleted} />
+      {showOnboarding ? (
+        <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-6">
+          <TabsList aria-label={`${opp.company} sections`} className="grid h-auto w-full grid-cols-2 sm:inline-flex sm:w-fit">
+            <TabsTrigger value="overview" className="min-h-11 px-4">
+              Overview
+            </TabsTrigger>
+            <TabsTrigger value="onboarding" className="min-h-11 px-4">
+              Onboarding{onboardingTotal ? ` (${onboardingDone} of ${onboardingTotal})` : ""}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="overview" className="grid min-w-0 gap-8">
+            {overview}
+          </TabsContent>
+          <TabsContent value="onboarding" className="min-w-0">
+            <OnboardingChecklist opp={opp} />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        overview
+      )}
     </div>
   );
 }
@@ -232,9 +277,9 @@ type Editable = Pick<
   | "notes"
 >;
 
-function DetailsForm({ opp }: { opp: Opportunity }) {
+function DetailsForm({ opp, onStageChange }: { opp: Opportunity; onStageChange: (opp: Opportunity, stageId: string, reason?: ClosedReason) => void }) {
   const doc = useDoc();
-  const { guard, move } = useActions();
+  const { guard } = useActions();
   // Only edited fields live here, so outside changes (events, moves) never get overwritten.
   const [changes, setChanges] = useState<Partial<Record<keyof Editable, string>>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -262,6 +307,13 @@ function DetailsForm({ opp }: { opp: Opportunity }) {
     for (const [k, v] of Object.entries(rest)) patch[k] = v?.trim() ? v.trim() : undefined;
     if (closedReason !== undefined && stageId === STAGE_IDS.closed) patch.closedReason = closedReason;
     const stageChanged = !!newStage && newStage !== opp.stageId;
+    const notesError = sensitiveError(patch.notes);
+    if (notesError) {
+      setErrors({ notes: notesError });
+      document.querySelector<HTMLElement>('[data-detail-field="notes"]')?.focus();
+      return;
+    }
+    let current = opp;
     if (Object.keys(patch).length) {
       const saved = guard(
         (r) => r.updateOpportunity(opp.id, patch as Partial<Opportunity>),
@@ -269,8 +321,10 @@ function DetailsForm({ opp }: { opp: Opportunity }) {
         stageChanged ? undefined : (o) => `Saved changes to ${o.company}`,
       );
       if (!saved) return;
+      current = saved;
     }
-    if (stageChanged) move(opp.id, newStage, (closedReason || opp.closedReason) as ClosedReason | undefined);
+    // Big moves go through the pre-check and, for Offer Accepted, the start details.
+    if (stageChanged) onStageChange(current, newStage, (closedReason || opp.closedReason) as ClosedReason | undefined);
     setChanges({});
   };
 
@@ -366,8 +420,8 @@ function DetailsForm({ opp }: { opp: Opportunity }) {
               )}
             </Field>
           ) : null}
-          <Field label="Notes" className="sm:col-span-2">
-            {(p) => <TextArea {...p} value={val("notes")} onChange={set("notes")} />}
+          <Field label="Notes" className="sm:col-span-2" error={errors.notes}>
+            {(p) => <TextArea {...p} data-detail-field="notes" value={val("notes")} onChange={set("notes")} />}
           </Field>
         </div>
         {opp.jobUrl ? (
@@ -514,6 +568,7 @@ function RoundName({ round, label, onCommit }: { round: InterviewRound; label: s
 function InterviewsList({ opp, now }: { opp: Opportunity; now: Date }) {
   const doc = useDoc();
   const { guard } = useActions();
+  const [debriefing, setDebriefing] = useState<string | null>(null);
   if (!doc) return null;
   const list = interviewsFor(doc, opp.id);
   return (
@@ -536,7 +591,16 @@ function InterviewsList({ opp, now }: { opp: Opportunity; now: Date }) {
                 {iv.interviewers.length ? <p>With {iv.interviewers.join(", ")}</p> : null}
                 {iv.prepNotes ? <p className="text-muted-foreground">Prep: {iv.prepNotes}</p> : null}
                 {iv.outcome ? <p className="text-muted-foreground">Outcome: {iv.outcome}</p> : null}
-                <div>
+                {past && debriefing !== iv.id ? <DebriefSummary interview={iv} /> : null}
+                {past && debriefing === iv.id ? <DebriefForm interview={iv} onDone={() => setDebriefing(null)} /> : null}
+                <div className="flex flex-wrap gap-2">
+                  {past && debriefing !== iv.id ? (
+                    <Button variant="outline" size="sm" onClick={() => setDebriefing(iv.id)}>
+                      <NotebookPen aria-hidden="true" />
+                      {iv.debrief ? "Edit Debrief" : "Add Debrief"}
+                      <span className="sr-only"> for {formatDateTimeWithZone(start)}</span>
+                    </Button>
+                  ) : null}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -755,7 +819,9 @@ function NewContactForm({ opp, onDone }: { opp: Opportunity; onDone: () => void 
 
 function CompSection({ opp }: { opp: Opportunity }) {
   const hidden = useHideComp();
+  const doc = useDoc();
   const { guard } = useActions();
+  const [benefitsOpen, setBenefitsOpen] = useState(false);
   const c = opp.comp;
   const [rateType, setRateType] = useState<RateType>(c?.rateType ?? "salary");
   const [baseMin, setBaseMin] = useState(c?.baseMin === undefined ? "" : formatMoneyInput(String(c.baseMin)));
@@ -787,6 +853,7 @@ function CompSection({ opp }: { opp: Opportunity }) {
           <CompHidden />
         </p>
         <p className="text-muted-foreground">Turn off Hide Comp (Shift+H) to view or edit compensation.</p>
+        {doc && hasOfferStage(doc, opp) ? <PayFairnessCard opp={opp} hidden /> : null}
       </Section>
     );
   }
@@ -839,6 +906,8 @@ function CompSection({ opp }: { opp: Opportunity }) {
           </Button>
         </div>
       ) : null}
+      <WhatChanged opp={opp} />
+      <PayFairnessCard opp={opp} hidden={false} />
       <form onSubmit={submit} noValidate className="grid gap-5" aria-labelledby={`comp-${opp.id}`}>
         <div className="field-grid grid gap-x-6 gap-y-5 sm:grid-cols-3">
           <Field label="Rate Type" hint={rateType === "contract" ? "Pay for the whole contract. For an hourly contract rate, choose Hourly" : undefined}>
@@ -891,6 +960,17 @@ function CompSection({ opp }: { opp: Opportunity }) {
           </Button>
         </div>
       </form>
+      <BenchmarksEditor opp={opp} />
+      <div className="grid gap-3">
+        {opp.benefits ? <BenefitsView result={opp.benefits} headingLevel={4} /> : null}
+        <div>
+          <Button variant="outline" size="lg" onClick={() => setBenefitsOpen(true)}>
+            <Sparkles aria-hidden="true" />
+            Explain My Benefits
+          </Button>
+        </div>
+        {benefitsOpen ? <BenefitsExplainer opp={opp} open onOpenChange={setBenefitsOpen} /> : null}
+      </div>
     </Section>
   );
 }

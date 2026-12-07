@@ -323,7 +323,10 @@ export class Repository {
     const { tasks: fresh, info } = generateChecklist(doc, opp, details, now);
     const stamp = now.toISOString();
     const tasks = fresh.map((t) => ({ ...t, id: newId(), createdAt: stamp, updatedAt: stamp }));
-    const opportunity: Opportunity = { ...opp, stageId: STAGE_IDS.offerAccepted, closedReason: undefined, onboarding: info, updatedAt: stamp };
+    // Setting up onboarding later (from Onboarding or Converted) keeps the stage; otherwise this is the move to Offer Accepted.
+    const placed = doc.workspace.stageConfig.stages.find((s) => s.id === opp.stageId)?.group === "placed";
+    const stageId = placed ? opp.stageId : STAGE_IDS.offerAccepted;
+    const opportunity: Opportunity = { ...opp, stageId, closedReason: placed ? opp.closedReason : undefined, onboarding: info, updatedAt: stamp };
     this.commit({
       ...doc,
       opportunities: doc.opportunities.map((o) => (o.id === id ? opportunity : o)),
