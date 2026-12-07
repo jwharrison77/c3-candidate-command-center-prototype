@@ -2,7 +2,7 @@
 
 # C³ project rules
 
-Static Next.js export for GitHub Pages. Data lives in the browser through the repository layer in `src/lib/store/`; components never touch storage directly. No server code, no external API calls, no real personal data (seed data is fictional).
+Static Next.js export for GitHub Pages. Data lives in the browser through the repository layer in `src/lib/store/`; components never touch storage directly. No server code, no external API calls, no real personal data (seed data is fictional). The one exception is Ask C3: with the person's own Anthropic key (kept in localStorage, never in the backup), it calls the Anthropic API from the browser through `src/lib/ai/client.ts` only. Demo mode and tests never make that call.
 
 ## UX and UI standards
 

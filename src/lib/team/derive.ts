@@ -125,6 +125,10 @@ export interface AttentionItem {
   owner: TaskOwner;
   hireId?: string;
   taskId?: string;
+  /** The template task it came from, for guidance. */
+  key?: string;
+  /** Days until due, negative when overdue. */
+  daysUntil: number;
 }
 
 /** Everything overdue or due within `windowDays`, most urgent first. */
@@ -134,13 +138,13 @@ export function attentionItems(doc: TeamDoc, today: string, windowDays = 7): Att
     for (const t of h.tasks) {
       const status = dueStatus(t.dueDate, today, !!t.doneAt, windowDays);
       if (status === "done" || status === "later") continue;
-      items.push({ id: t.id, title: t.title, context: `${h.name}, ${h.role}`, dueDate: t.dueDate, status, compliance: t.compliance, href: `/team/onboarding/#hire-${h.id}`, source: "onboarding", owner: t.owner, hireId: h.id, taskId: t.id });
+      items.push({ id: t.id, title: t.title, context: `${h.name}, ${h.role}`, dueDate: t.dueDate, status, compliance: t.compliance, href: `/team/onboarding/#hire-${h.id}`, source: "onboarding", owner: t.owner, hireId: h.id, taskId: t.id, key: t.key, daysUntil: daysBetween(today, t.dueDate) });
     }
   }
   for (const c of doc.compliance) {
     const status = dueStatus(c.dueDate, today, !!c.doneAt, windowDays);
     if (status === "done" || status === "later") continue;
-    items.push({ id: c.id, title: c.title, context: "Team compliance", dueDate: c.dueDate, status, compliance: true, href: "/team/#compliance", source: "team", owner: c.owner });
+    items.push({ id: c.id, title: c.title, context: "Team compliance", dueDate: c.dueDate, status, compliance: true, href: "/team/#compliance", source: "team", owner: c.owner, daysUntil: daysBetween(today, c.dueDate) });
   }
   const rank = { overdue: 0, today: 1, soon: 2 } as const;
   return items.sort((a, b) => rank[a.status] - rank[b.status] || a.dueDate.localeCompare(b.dueDate) || Number(b.compliance) - Number(a.compliance));

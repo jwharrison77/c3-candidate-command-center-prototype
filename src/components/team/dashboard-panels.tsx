@@ -17,6 +17,7 @@ import {
   type stalledCandidates,
   type upcomingCompliance,
 } from "@/lib/team/derive";
+import { whatYouNeed } from "@/lib/team/guidance";
 import { mentionsOf, subjectInfo } from "@/lib/team/notes";
 import { fromDateString, OWNER_LABELS } from "@/lib/team/onboarding";
 import { actorName } from "@/lib/team/people";
@@ -113,7 +114,7 @@ export function OverviewCard({
 }
 
 /** A line in a short list: the name, quiet details under it, and status on the right. */
-function Row({ title, meta, status, stack }: { title: ReactNode; meta: ReactNode; status?: ReactNode; stack?: boolean }) {
+function Row({ title, meta, status, stack, note }: { title: ReactNode; meta: ReactNode; status?: ReactNode; stack?: boolean; note?: ReactNode }) {
   return (
     <li className={cn("grid gap-2 rounded-lg border p-3", !stack && "sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center")}>
       <div className="grid min-w-0 gap-0.5">
@@ -121,6 +122,7 @@ function Row({ title, meta, status, stack }: { title: ReactNode; meta: ReactNode
         <span className="text-sm text-muted-foreground">{meta}</span>
       </div>
       {status ? <div className={cn("flex flex-wrap gap-2", !stack && "sm:justify-end")}>{status}</div> : null}
+      {note ? <div className={cn(!stack && "sm:col-span-2")}>{note}</div> : null}
     </li>
   );
 }
@@ -165,9 +167,24 @@ export function AttentionList({ items, today, onCompliance, stack }: { items: At
               {a.compliance ? <CompliancePill /> : null}
             </>
           }
+          note={<NeedNote item={a} />}
         />
       ))}
     </ul>
+  );
+}
+
+/** Guided prep for an onboarding task that's overdue or due within 2 days. */
+function NeedNote({ item }: { item: AttentionItem }) {
+  const need = whatYouNeed(item);
+  if (!need) return null;
+  return (
+    <details className="rounded-lg bg-muted/60 px-3 text-sm" data-what-you-need>
+      <summary className="flex min-h-11 cursor-pointer items-center font-medium">
+        What You&apos;ll Need<span className="sr-only">: {item.title}</span>
+      </summary>
+      <p className="pb-3">{need}</p>
+    </details>
   );
 }
 

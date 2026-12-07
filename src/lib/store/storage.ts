@@ -13,6 +13,12 @@ export const STORAGE_KEYS = {
   teamSession: "c3.team.v1",
   /** sessionStorage: which Hiring Team role the demo is viewed as. */
   teamViewer: "c3.team.viewer.v1",
+  /** localStorage: the person's Anthropic API key. Its own key, so it never joins the backup or prefs. */
+  aiKey: "c3.ai.key.v1",
+  /** localStorage: AI model choice, pinned reports and the last audit run. */
+  aiState: "c3.ai.state.v1",
+  /** localStorage: the AI activity log. */
+  aiLog: "c3.ai.log.v1",
 } as const;
 
 /** Raw text persistence for the versioned document. */
@@ -75,6 +81,8 @@ export interface Prefs {
   lastExportAt?: string;
   /** Desktop navigation rail shows icons only. */
   railCollapsed?: boolean;
+  /** False turns off single-key shortcuts (N, /, ?, Shift H), per WCAG 2.1.4. */
+  singleKeyShortcuts?: boolean;
 }
 
 const DEFAULT_PREFS: Prefs = { theme: "system" };
@@ -91,6 +99,7 @@ export function readPrefs(): Prefs {
           : "system",
       lastExportAt: typeof parsed.lastExportAt === "string" ? parsed.lastExportAt : undefined,
       railCollapsed: parsed.railCollapsed === true ? true : undefined,
+      singleKeyShortcuts: parsed.singleKeyShortcuts === false ? false : undefined,
     };
   } catch {
     return { ...DEFAULT_PREFS };
@@ -137,6 +146,60 @@ export function readTeamViewer(): string | null {
 
 export function writeTeamViewer(raw: string): void {
   safeSessionStorage()?.setItem(STORAGE_KEYS.teamViewer, raw);
+}
+
+// ---------------------------------------------------------------------------
+// Ask C3 (AI). Kept apart from the document, so the JSON backup never holds
+// the API key, the activity log or AI preferences.
+// ---------------------------------------------------------------------------
+
+/** Raw text persistence for the AI layer: the key, AI state and the activity log. */
+export interface AiStore {
+  readonly kind: "local" | "memory";
+  readKey(): string | null;
+  writeKey(value: string | null): void;
+  readState(): string | null;
+  writeState(value: string): void;
+  readLog(): string | null;
+  writeLog(value: string | null): void;
+}
+
+export function createLocalAiStore(): AiStore {
+  const get = (k: string) => safeLocalStorage()?.getItem(k) ?? null;
+  const set = (k: string, v: string | null) => {
+    const ls = safeLocalStorage();
+    if (!ls) return;
+    if (v === null) ls.removeItem(k);
+    else ls.setItem(k, v);
+  };
+  return {
+    kind: "local",
+    readKey: () => get(STORAGE_KEYS.aiKey),
+    writeKey: (v) => set(STORAGE_KEYS.aiKey, v),
+    readState: () => get(STORAGE_KEYS.aiState),
+    writeState: (v) => set(STORAGE_KEYS.aiState, v),
+    readLog: () => get(STORAGE_KEYS.aiLog),
+    writeLog: (v) => set(STORAGE_KEYS.aiLog, v),
+  };
+}
+
+/** Demo mode: nothing is written to Web Storage, and no key is ever held. */
+export function createMemoryAiStore(): AiStore {
+  let state: string | null = null;
+  let log: string | null = null;
+  return {
+    kind: "memory",
+    readKey: () => null,
+    writeKey: () => {},
+    readState: () => state,
+    writeState: (v) => {
+      state = v;
+    },
+    readLog: () => log,
+    writeLog: (v) => {
+      log = v;
+    },
+  };
 }
 
 /** Subscribe to changes made to the document in another tab. */

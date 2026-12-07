@@ -42,6 +42,11 @@ import {
   relativeTime,
 } from "@/lib/derive";
 import { useC3, useDoc, useNow } from "@/lib/store/context";
+import { AuditCard } from "@/components/c3/audit-card";
+import { ReportView } from "@/components/c3/ask/report-view";
+import { useAi } from "@/lib/ai/context";
+import { computeReport } from "@/lib/ai/tools/report";
+import type { C3Document } from "@/lib/schema";
 
 function TodaySection({
   id,
@@ -195,6 +200,32 @@ function SignalsPanel({ signals }: { signals: Signal[] }) {
   );
 }
 
+/** Reports pinned from Ask C3, recomputed from current data each time. Hidden when none are pinned. */
+function PinnedReports({ doc, now }: { doc: C3Document; now: Date }) {
+  const { pinned, unpin } = useAi();
+  const { announce } = useC3();
+  if (!pinned.length) return null;
+  return (
+    <section aria-labelledby="pinned-h" className="grid gap-4">
+      <h2 id="pinned-h" className="text-lg font-semibold tracking-tight">
+        Pinned reports
+      </h2>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {pinned.map((p) => (
+          <ReportView
+            key={p.id}
+            report={computeReport(doc, p.spec, now)}
+            onUnpin={() => {
+              unpin(p.id);
+              announce("Report unpinned");
+            }}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function TodayView() {
   const doc = useDoc();
   const now = useNow();
@@ -278,6 +309,10 @@ export function TodayView() {
       ) : null}
 
       {hasData ? <SignalsPanel signals={signals} /> : null}
+
+      {hasData ? <AuditCard now={now} /> : null}
+
+      {hasData ? <PinnedReports doc={doc} now={now} /> : null}
 
       {needsBackup ? (
         <aside aria-label="Backup reminder" className="flex flex-wrap items-center gap-3 rounded-lg bg-notice-bg px-4 py-3 text-sm text-notice-fg">

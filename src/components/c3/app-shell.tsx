@@ -18,6 +18,7 @@ import {
   Scale,
   Search,
   Settings,
+  Sparkles,
   Sun,
   Users,
   UserSearch,
@@ -28,6 +29,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CommandBar } from "@/components/c3/command-bar";
+import { AskPanel } from "@/components/c3/ask/ask-panel";
+import { ShortcutsDialog } from "@/components/c3/shortcuts-dialog";
+import { useAi } from "@/lib/ai/context";
 import { PageTracker } from "@/components/c3/page-tracker";
 import { RecoveryScreen } from "@/components/c3/recovery-screen";
 import { Wordmark } from "@/components/c3/wordmark";
@@ -260,7 +264,8 @@ function StatusRegion() {
 
 function useGlobalShortcuts() {
   const { openCommand, command, repo, state, announce } = useC3();
-  // Quick add, search and Hide Comp act on the job search, so they're off in the Hiring Team demo.
+  const { openAsk, panelOpen, singleKeyShortcuts, setShortcutsOpen } = useAi();
+  // Quick add, search, Ask C3 and Hide Comp act on the job search, so they're off in the Hiring Team demo.
   const team = isTeamPath(usePathname());
   useEffect(() => {
     if (team) return;
@@ -270,12 +275,19 @@ function useGlobalShortcuts() {
         openCommand();
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      // Single-key shortcuts can be turned off in Settings (WCAG 2.1.4).
+      if (!singleKeyShortcuts || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
       // Single-key shortcuts stay quiet while any dialog or menu is open.
-      if (command.open || document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')) return;
+      if (command.open || panelOpen || document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')) return;
       if (e.key === "n" && !e.shiftKey) {
         e.preventDefault();
         openCommand();
+      } else if (e.key === "/") {
+        e.preventDefault();
+        openAsk();
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen(true);
       } else if (e.key === "H" && e.shiftKey && state?.status === "ready") {
         e.preventDefault();
         const on = !state.doc.workspace.settings.hideComp;
@@ -285,7 +297,47 @@ function useGlobalShortcuts() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [team, openCommand, command.open, repo, state, announce]);
+  }, [team, openCommand, command.open, repo, state, announce, openAsk, panelOpen, singleKeyShortcuts, setShortcutsOpen]);
+}
+
+/** Opens Ask C3. A labelled button from sm up; an icon button on phones, where the header is tight. */
+function AskButton() {
+  const { openAsk, singleKeyShortcuts } = useAi();
+  return (
+    <Button
+      variant="outline"
+      onClick={() => openAsk()}
+      aria-keyshortcuts={singleKeyShortcuts ? "/" : undefined}
+      className="size-11 shrink-0 px-0 sm:h-11 sm:w-auto sm:px-3"
+    >
+      <Sparkles aria-hidden="true" className="text-insight" />
+      <span className="sr-only sm:not-sr-only">Ask C3</span>
+      <kbd aria-hidden="true" className="hidden rounded border px-1.5 font-mono text-sm lg:inline">
+        /
+      </kbd>
+    </Button>
+  );
+}
+
+function ShortcutsHint() {
+  const { singleKeyShortcuts, setShortcutsOpen } = useAi();
+  return (
+    <div className="grid gap-1">
+      {singleKeyShortcuts ? (
+        <p>
+          Shortcuts: <kbd className="font-mono text-rail-fg">N</kbd> quick add, <kbd className="font-mono text-rail-fg">/</kbd> Ask C3,{" "}
+          <kbd className="font-mono text-rail-fg">Ctrl/⌘ K</kbd> search, <kbd className="font-mono text-rail-fg">Shift H</kbd> hide comp.
+        </p>
+      ) : (
+        <p>
+          Shortcut: <kbd className="font-mono text-rail-fg">Ctrl/⌘ K</kbd> search. Single-key shortcuts are off.
+        </p>
+      )}
+      <button type="button" onClick={() => setShortcutsOpen(true)} className="flex min-h-11 items-center text-left font-medium text-rail-fg underline underline-offset-2">
+        All Keyboard Shortcuts
+      </button>
+    </div>
+  );
 }
 
 /**
@@ -355,11 +407,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="mt-auto grid gap-3 text-sm text-rail-muted">
           <RailToggle />
           <div className="grid gap-3 rail-collapsed:hidden">
-            <p className={team ? "hidden" : undefined}>
-              Shortcuts: <kbd className="font-mono text-rail-fg">N</kbd> quick add,{" "}
-              <kbd className="font-mono text-rail-fg">Ctrl/⌘ K</kbd> search, <kbd className="font-mono text-rail-fg">Shift H</kbd>{" "}
-              hide comp.
-            </p>
+            {team ? null : <ShortcutsHint />}
             <p className="border-t border-white/15 pt-3">Design inspired by ADP. Not affiliated with ADP.</p>
           </div>
         </div>
@@ -408,6 +456,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     Demo Mode
                   </span>
                 ) : null}
+                <AskButton />
                 <HideCompToggle />
                 <SettingsLink />
               </div>
@@ -439,6 +488,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       </nav>
 
       <CommandBar />
+      {team ? null : <AskPanel />}
+      <ShortcutsDialog />
       <StatusRegion />
     </div>
   );

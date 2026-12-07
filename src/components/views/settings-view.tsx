@@ -11,6 +11,8 @@ import { LinkFields, ProfileLinkList, submitLinks } from "@/components/c3/profil
 import { linkList, type LinkKind, type ProfileLinks } from "@/lib/links";
 import { ImportPanel } from "@/components/c3/import-panel";
 import { AiPromptPanel } from "@/components/c3/ai-prompt-panel";
+import { AiActivityLog, AiKeySettings } from "@/components/c3/ai-settings";
+import { useAi } from "@/lib/ai/context";
 import { backupFilename, downloadText } from "@/lib/backup";
 import { formatDate } from "@/lib/derive";
 import { DEFAULT_STAGES, STAGE_GROUPS, type Stage, type StageGroup } from "@/lib/schema";
@@ -60,6 +62,7 @@ export function SettingsView() {
   const doc = useDoc();
   const ctx = useC3();
   const { guard, announce } = useActions();
+  const ai = useAi();
   if (!doc) return null;
   const settings = doc.workspace.settings;
 
@@ -100,6 +103,16 @@ export function SettingsView() {
             ))}
           </div>
         </fieldset>
+        <SwitchRow
+          id="single-key-shortcuts"
+          label="Single-Key Shortcuts"
+          description="N for quick add, / for Ask C3, ? for the shortcut list and Shift+H to hide comp. Turn these off if you use speech input or keep pressing them by accident. Ctrl+K or ⌘K still opens search."
+          checked={ai.singleKeyShortcuts}
+          onChange={(on) => {
+            ai.setSingleKeyShortcuts(on);
+            announce(on ? "Single-key shortcuts on" : "Single-key shortcuts off");
+          }}
+        />
         <StaleForm key={settings.staleAfterDays} value={settings.staleAfterDays} onSave={(n) => guard((r) => r.updateSettings({ staleAfterDays: n }), () => `Going quiet threshold set to ${n} days`)} />
       </Card>
 
@@ -123,7 +136,15 @@ export function SettingsView() {
         <RoundsTemplate key={settings.defaultRounds.join("|")} rounds={settings.defaultRounds} onSave={(r) => guard((x) => x.updateSettings({ defaultRounds: r }), () => "Default rounds saved")} />
       </Card>
 
-      <Card id="ai" title="Add with AI" description="Turn emails, LinkedIn messages and notes into opportunities, activity and interviews using the AI assistant you already use.">
+      <Card id="ai" title="AI" description="Ask C3 answers questions about your pipeline and prepares changes for you to approve, using your own Anthropic API key. It sends only the fields an answer needs: never contact emails, and no comp when Hide Comp is on.">
+        <AiKeySettings />
+      </Card>
+
+      <Card id="ai-activity" title="AI activity" description="Every AI request made from this browser: what you asked, the steps taken, and what you decided.">
+        <AiActivityLog />
+      </Card>
+
+      <Card id="ai-import" title="Add with AI" description="Turn emails, LinkedIn messages and notes into opportunities, activity and interviews using the AI assistant you already use.">
         <AiPromptPanel />
       </Card>
 
