@@ -4,6 +4,7 @@ import {
   SCHEMA_VERSION,
   STAGE_IDS,
   parseDocumentJson,
+  validateDocument,
   type BallInCourt,
   type C3Document,
   type C3Event,
@@ -18,7 +19,7 @@ import {
   type WorkspaceSettings,
 } from "@/lib/schema";
 import { planMerge, type ImportInput, type MergePlan, type MergeSummary } from "@/lib/merge";
-import type { DocumentStore } from "./storage";
+import { createMemoryDocumentStore, type DocumentStore } from "./storage";
 
 /**
  * The repository is the single read/write path for C³ data. It keeps the
@@ -159,6 +160,24 @@ export class Repository {
 
   exportJson(): string {
     return JSON.stringify(this.doc, null, 2);
+  }
+
+  /**
+   * Run several changes as one save: all of them, or none. The changes run
+   * against a staging copy; the result is validated and committed once. If any
+   * step throws, nothing is written. Returns the document before and after,
+   * so the caller can offer Undo.
+   */
+  batch(fn: (staging: Repository) => void): { before: C3Document; after: C3Document } {
+    const before = this.doc;
+    const staging = new Repository(createMemoryDocumentStore(JSON.stringify(before)));
+    fn(staging);
+    const result = staging.getState();
+    if (result.status !== "ready") throw new Error("Those changes couldn't be applied. Nothing was changed.");
+    const checked = validateDocument(result.doc);
+    if (!checked.ok) throw new Error(`Those changes couldn't be applied: ${checked.error} Nothing was changed.`);
+    this.commit(checked.doc);
+    return { before, after: checked.doc };
   }
 
   /** Replace everything (import or "start fresh"). Caller has validated `doc`. */
