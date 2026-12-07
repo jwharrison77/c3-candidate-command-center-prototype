@@ -73,6 +73,7 @@ const AREA_LABELS: Record<Area, string> = {
   compliance: "The compliance calendar",
   trends: "Trends",
   "state-rules": "State rules",
+  people: "People",
 };
 
 /** Shows the page only to roles that can open it; others get a plain explanation and a way on. */
@@ -86,7 +87,7 @@ export function RoleGate({ area, children }: { area: Area; children: ReactNode }
         Not part of the {ROLE_LABELS[viewer.role]} view
       </h1>
       <p>
-        {AREA_LABELS[area]} {area === "requisitions" || area === "state-rules" ? "aren't" : "isn't"} something the {ROLE_LABELS[viewer.role]} role works on. Go to the dashboard, or
+        {AREA_LABELS[area]} {area === "requisitions" || area === "state-rules" || area === "people" ? "aren't" : "isn't"} something the {ROLE_LABELS[viewer.role]} role works on. Go to the dashboard, or
         switch to HR Admin above to see everything.
       </p>
       <Button asChild size="lg" className="w-fit">

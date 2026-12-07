@@ -21,6 +21,7 @@ import {
   Sun,
   Users,
   UserSearch,
+  UsersRound,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -60,7 +61,8 @@ const TEAM_NAV: NavItem[] = [
   { href: "/team/", label: "Dashboard", tabLabel: "Home", icon: LayoutDashboard, inTabBar: true },
   { href: "/team/requisitions/", label: "Requisitions", icon: UserSearch, inTabBar: true, also: ["/team/requisition/"], area: "requisitions" },
   { href: "/team/onboarding/", label: "Onboarding", icon: ClipboardCheck, inTabBar: true, area: "onboarding" },
-  // Rail only: the phone tab bar fits four tabs, and the rules are linked from Onboarding.
+  // Rail only: the phone tab bar fits four tabs. People is linked from the dashboard, and the rules from Onboarding.
+  { href: "/team/people/", label: "People", icon: UsersRound, inTabBar: false, area: "people" },
   { href: "/team/state-rules/", label: "State Rules", icon: Scale, inTabBar: false, area: "state-rules" },
   { href: "/", label: "Job Search", icon: BriefcaseBusiness, inTabBar: true, inRail: false },
 ];

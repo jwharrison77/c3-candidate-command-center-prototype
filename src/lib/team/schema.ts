@@ -18,8 +18,10 @@ import { WORK_STATES } from "@/lib/team/state-rules";
  *    when, the team has members, hires have an email for the welcome email, and
  *    candidates have profile links.
  * 5: notes on candidates and new hires, with @mentions of team members.
+ * 6: workers (current and former employees and contractors) with pay, hire
+ *    and termination dates and rehire status, and offer pay on candidates.
  */
-export const TEAM_SCHEMA_VERSION = 5;
+export const TEAM_SCHEMA_VERSION = 6;
 
 export const WORKER_TYPES = ["employee", "contractor"] as const;
 export const REQ_STATUSES = ["open", "on-hold", "filled"] as const;
@@ -35,6 +37,8 @@ export const TASK_OWNERS = ["hr", "manager", "it", "finance", "new-hire"] as con
 export const MEMBER_GROUPS = ["hr", "it", "finance"] as const;
 export const TASK_KINDS = ["document", "compliance", "equipment", "access", "training", "check-in"] as const;
 export const CADENCES = ["one-time", "monthly", "quarterly", "annual"] as const;
+/** Whether a former worker can be hired again. "check-with-hr" means it depends on why they left. */
+export const REHIRE_STATUSES = ["eligible", "check-with-hr", "not-eligible"] as const;
 
 export type WorkerType = (typeof WORKER_TYPES)[number];
 export type ReqStatus = (typeof REQ_STATUSES)[number];
@@ -47,9 +51,25 @@ export type TaskOwner = (typeof TASK_OWNERS)[number];
 export type MemberGroup = (typeof MEMBER_GROUPS)[number];
 export type TaskKind = (typeof TASK_KINDS)[number];
 export type Cadence = (typeof CADENCES)[number];
+export type RehireStatus = (typeof REHIRE_STATUSES)[number];
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a YYYY-MM-DD date");
 const count = z.number().int().min(0);
+const money = z.number().min(0);
+
+/**
+ * Pay, in US dollars. Salaried employees have a salary; hourly employees and
+ * contractors have an hourly rate. Contractors placed by an agency also have
+ * a bill rate: what the agency charges per hour.
+ */
+const pay = {
+  /** Annual salary. */
+  salary: money.optional(),
+  /** Hourly pay rate. */
+  payRate: money.optional(),
+  /** Hourly bill rate, for contractors. */
+  billRate: money.optional(),
+};
 
 export const requisitionSchema = z.object({
   id: z.string().min(1),
@@ -86,6 +106,8 @@ export const candidateSchema = z.object({
   hireId: z.string().optional(),
   /** LinkedIn, GitHub, a portfolio or another site. Only http and https addresses are saved. */
   links: z.partialRecord(z.enum(LINK_KINDS), z.string()).optional(),
+  /** The pay offered, once there's an offer. */
+  ...pay,
 });
 export type Candidate = z.infer<typeof candidateSchema>;
 
@@ -161,6 +183,31 @@ export const hireSchema = z.object({
 });
 export type Hire = z.infer<typeof hireSchema>;
 
+/**
+ * Someone who works or has worked here: an employee or a contractor. New
+ * hires link to their onboarding record. Pay and rehire status are sensitive,
+ * so only HR sees pay, and only HR and recruiters see rehire status.
+ */
+export const workerSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  title: z.string().min(1),
+  department: z.string().min(1),
+  manager: z.string().optional(),
+  workerType: z.enum(WORKER_TYPES),
+  hireDate: date,
+  /** Contract end date, for contractors still working here. */
+  endDate: date.optional(),
+  /** Last day worked. A future date means they're leaving. */
+  terminationDate: date.optional(),
+  /** Set when they leave. */
+  rehire: z.enum(REHIRE_STATUSES).optional(),
+  /** Their onboarding record, for new hires. */
+  hireId: z.string().optional(),
+  ...pay,
+});
+export type Worker = z.infer<typeof workerSchema>;
+
 export const complianceItemSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -208,6 +255,8 @@ export const teamDocSchema = z.object({
   requisitions: z.array(requisitionSchema),
   candidates: z.array(candidateSchema),
   hires: z.array(hireSchema),
+  /** Current and former employees and contractors. */
+  workers: z.array(workerSchema),
   compliance: z.array(complianceItemSchema),
   /** Newest last. */
   notes: z.array(noteSchema),

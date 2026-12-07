@@ -11,6 +11,7 @@ import {
   type Requisition,
   type TeamDoc,
   type TeamMember,
+  type Worker,
 } from "@/lib/team/schema";
 
 /**
@@ -113,6 +114,7 @@ function candidates(today: string, hires: Hire[]): Candidate[] {
           appliedAt: addDays(stageChangedAt, -(stageIndex[stage] * 6 + 2)),
           stageChangedAt,
           ...linksFor(n, name),
+          ...(stage === "offer" ? OFFERS[requisitionId] : {}),
         });
       }
     }
@@ -160,6 +162,85 @@ function notes(doc: TeamDoc, now: Date) {
     [{ subject: { kind: "candidate", id: offer.id }, author: "Milo Vance", body: `Shared ${offer.name} with @Lena Fairbanks: strong bilingual candidate. Can you confirm the offer by Friday?`, share: true }, 3],
   ];
   return plan.map(([input, h], i) => createNote(doc, input, `note-seed-${i + 1}`, hoursAgo(h)));
+}
+
+/** Offer pay for candidates with an offer out: hourly for hourly roles and contractors. */
+const OFFERS: Record<string, Pick<Candidate, "salary" | "payRate" | "billRate">> = {
+  "req-rn-lead": { salary: 94000 },
+  "req-payroll": { salary: 62000 },
+  "req-hris": { salary: 78000 },
+  "req-csr": { payRate: 19.5 },
+  "req-data-eng": { payRate: 78, billRate: 105 },
+  "req-coder": { payRate: 26 },
+  "req-trainer": { payRate: 55, billRate: 74 },
+  "req-benefits": { salary: 58000 },
+};
+
+/** Pay for each seeded new hire. */
+const HIRE_PAY: Record<string, Pick<Worker, "salary" | "payRate" | "billRate">> = {
+  "hire-jordan": { payRate: 19.5 },
+  "hire-sana": { salary: 58000 },
+  "hire-marco": { salary: 92000 },
+  "hire-ruth": { payRate: 19 },
+  "hire-kenji": { payRate: 78, billRate: 105 },
+  "hire-adaeze": { payRate: 70, billRate: 95 },
+};
+
+/**
+ * Everyone on staff, new hires (linked to their checklists), and people who
+ * have left. Two former employees have applied again, so recruiters see their
+ * rehire status next to the candidate. Every name is invented.
+ */
+function workers(today: string, hires: Hire[], cands: Candidate[]): Worker[] {
+  const staff = (id: string, name: string, title: string, department: string, manager: string | undefined, hireDate: string, salary: number): Worker => ({
+    id: `w-${id}`,
+    name,
+    title,
+    department,
+    ...(manager ? { manager } : {}),
+    workerType: "employee",
+    hireDate,
+    salary,
+  });
+  const fromHires: Worker[] = hires.map((h) => ({
+    id: `w-${h.id}`,
+    name: h.name,
+    title: h.role,
+    department: h.department,
+    manager: h.manager,
+    workerType: h.workerType,
+    hireDate: h.startDate,
+    ...(h.endDate ? { endDate: h.endDate } : {}),
+    hireId: h.id,
+    ...HIRE_PAY[h.id],
+  }));
+  const returning = (req: string, stage: CandidateStage) => cands.find((c) => c.requisitionId === req && c.stage === stage)!.name;
+  return [
+    staff("dana", "Dana Whitlock", "VP, People Operations", "People Operations", undefined, "2017-06-05", 158000),
+    staff("teresa", "Teresa Quintero", "HR Manager", "People Operations", "Dana Whitlock", "2019-03-11", 96000),
+    staff("malik", "Malik Odum", "HR Generalist", "People Operations", "Teresa Quintero", "2022-08-01", 71000),
+    staff("milo", "Milo Vance", "Senior Recruiter", "People Operations", "Dana Whitlock", "2020-09-14", 79000),
+    staff("ava", "Ava Lindqvist", "Recruiter", "People Operations", "Milo Vance", "2023-04-03", 72000),
+    staff("priya", "Priya Natarajan", "Technical Recruiter", "People Operations", "Milo Vance", "2021-11-08", 76000),
+    staff("grant", "Grant Holloway", "Controller", "Finance", undefined, "2016-02-22", 135000),
+    staff("elliot", "Elliot Brandt", "Payroll Manager", "Finance", "Grant Holloway", "2018-10-01", 88000),
+    staff("omar", "Omar Castellano", "Director of Technology", "Technology", undefined, "2018-01-15", 152000),
+    staff("sam", "Sam Reyes", "IT Support Lead", "Technology", "Omar Castellano", "2020-05-18", 84000),
+    staff("noor", "Noor Haddad", "IT Support Specialist", "Technology", "Sam Reyes", "2023-02-06", 62000),
+    staff("renata", "Renata Okafor", "Director of Infusion Services", "Clinical Operations", undefined, "2017-09-25", 128000),
+    staff("lena", "Lena Fairbanks", "Patient Services Manager", "Patient Services", undefined, "2021-03-01", 82000),
+    staff("imani", "Imani Rusk", "Revenue Cycle Director", "Revenue Cycle", undefined, "2019-07-08", 118000),
+    ...fromHires,
+    // Leaving soon: the reason the Medical Coder requisition is urgent.
+    { id: "w-glen", name: "Glen Hartley", title: "Medical Coder", department: "Revenue Cycle", manager: "Imani Rusk", workerType: "employee", hireDate: "2020-10-19", terminationDate: addDays(today, 12), rehire: "eligible", payRate: 27.5 },
+    // Former employees who have applied again.
+    { id: "w-returning-rn", name: returning("req-rn-lead", "applied"), title: "Registered Nurse, Infusion Center", department: "Clinical Operations", manager: "Renata Okafor", workerType: "employee", hireDate: "2021-04-12", terminationDate: "2024-09-27", rehire: "eligible", salary: 81000 },
+    { id: "w-returning-coder", name: returning("req-coder", "screening"), title: "Medical Coder", department: "Revenue Cycle", manager: "Imani Rusk", workerType: "employee", hireDate: "2022-01-10", terminationDate: "2025-06-13", rehire: "check-with-hr", payRate: 24 },
+    { id: "w-harper", name: "Harper Liang", title: "Payroll Specialist", department: "Finance", manager: "Elliot Brandt", workerType: "employee", hireDate: "2022-05-16", terminationDate: "2026-08-14", rehire: "eligible", salary: 61000 },
+    { id: "w-bianca", name: "Bianca Torres", title: "Benefits Coordinator", department: "People Operations", manager: "Teresa Quintero", workerType: "employee", hireDate: "2023-01-09", terminationDate: "2026-09-30", rehire: "eligible", salary: 56000 },
+    { id: "w-dylan", name: "Dylan Prescott", title: "Patient Support Representative", department: "Patient Services", manager: "Lena Fairbanks", workerType: "employee", hireDate: "2024-02-12", terminationDate: "2025-11-21", rehire: "not-eligible", payRate: 18 },
+    { id: "w-rafael", name: "Rafael Okonkwo", title: "Data Engineer (Contract)", department: "Technology", manager: "Omar Castellano", workerType: "contractor", hireDate: "2025-09-02", endDate: "2026-03-31", terminationDate: "2026-03-31", rehire: "eligible", payRate: 75, billRate: 102 },
+  ];
 }
 
 function history(now: Date): MonthlyStat[] {
@@ -218,6 +299,18 @@ export function buildTeamSeed(now: Date = new Date()): TeamDoc {
     { id: "eeo1", title: "EEO-1 Component 1 report", detail: "Required for private employers with 100 or more employees. The filing window opens each spring", cadence: "annual", owner: "hr", dueDate: nextDate(today, 6, 1) },
   ];
 
-  const doc: TeamDoc = { schemaVersion: TEAM_SCHEMA_VERSION, company: COMPANY, members: MEMBERS, requisitions, candidates: candidates(today, hires), hires, compliance, notes: [], history: history(now) };
+  const cands = candidates(today, hires);
+  const doc: TeamDoc = {
+    schemaVersion: TEAM_SCHEMA_VERSION,
+    company: COMPANY,
+    members: MEMBERS,
+    requisitions,
+    candidates: cands,
+    hires,
+    workers: workers(today, hires, cands),
+    compliance,
+    notes: [],
+    history: history(now),
+  };
   return { ...doc, notes: notes(doc, now) };
 }

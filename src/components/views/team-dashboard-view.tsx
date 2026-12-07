@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, ChartColumn, ClipboardCheck, Hourglass, LayoutGrid, TriangleAlert } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, ChartColumn, ClipboardCheck, Hourglass, LayoutGrid, TriangleAlert, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/c3/badges";
 import { HELP, MetricHelp } from "@/components/team/metric-help";
@@ -137,6 +137,7 @@ export function TeamDashboardView() {
   const admin = viewer.role === "hr-admin";
   const seesReqs = canSee(viewer, "requisitions");
   const seesOnboarding = canSee(viewer, "onboarding");
+  const seesPeople = canSee(viewer, "people");
   const yours = viewer.role === "recruiter" || viewer.role === "hiring-manager";
   const inPipeline = PIPELINE_STAGES.reduce((n, k) => n + m.funnel[k], 0);
 
@@ -163,6 +164,14 @@ export function TeamDashboardView() {
               <Link href="/team/onboarding/">
                 <ClipboardCheck aria-hidden="true" />
                 Go to Onboarding
+              </Link>
+            </Button>
+          ) : null}
+          {seesPeople ? (
+            <Button asChild variant="outline" size="lg">
+              <Link href="/team/people/">
+                <UsersRound aria-hidden="true" />
+                Go to People
               </Link>
             </Button>
           ) : null}
