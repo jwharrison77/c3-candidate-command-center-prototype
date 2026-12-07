@@ -23,7 +23,7 @@ export function ReportView({ report, headingLevel = 3, onPin, onUnpin }: { repor
   const { announce } = useC3();
   const reduced = useReducedMotion();
   const id = useId();
-  const tableOnly = report.spec.chart === "table";
+  const tableOnly = report.chart === "table";
   const [showTable, setShowTable] = useState(tableOnly);
   const H = headingLevel === 3 ? "h3" : "h4";
   const data = report.rows.map((r) => ({ label: r.label, value: r.value ?? 0, shown: fmt(r.value, report.unit) }));
@@ -47,9 +47,9 @@ export function ReportView({ report, headingLevel = 3, onPin, onUnpin }: { repor
 
       {!tableOnly && !empty ? (
         // The chart repeats what the summary and table say, so it's hidden from screen readers; the table is the accessible version.
-        <div aria-hidden="true" className="w-full min-w-0" style={{ height: report.spec.chart === "line" ? 224 : Math.max(120, data.length * 40 + 40) }}>
+        <div aria-hidden="true" className="w-full min-w-0" style={{ height: report.chart === "line" ? 224 : Math.max(120, data.length * 40 + 40) }}>
           <ResponsiveContainer width="100%" height="100%">
-            {report.spec.chart === "line" ? (
+            {report.chart === "line" ? (
               <LineChart data={data} accessibilityLayer={false} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="label" tick={{ fill: "var(--muted-foreground)", fontSize: 14 }} tickLine={false} axisLine={{ stroke: "var(--border)" }} interval="preserveStartEnd" />

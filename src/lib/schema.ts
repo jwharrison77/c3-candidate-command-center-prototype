@@ -10,7 +10,9 @@ export const profileLinksSchema = z.partialRecord(z.enum(LINK_KINDS), z.string()
  * two can never drift apart.
  */
 
-export const SCHEMA_VERSION = 1 as const;
+export const SCHEMA_VERSION = 2 as const;
+/** Versions C3 can load. Older ones are migrated in memory on load (see migrateDocument). */
+export const SUPPORTED_SCHEMA_VERSIONS = [1, 2] as const;
 
 const isValidDate = (value: string) => !Number.isNaN(Date.parse(value));
 
@@ -196,8 +198,107 @@ export const payProfileSchema = z.object({
   healthCoverageCost: z.number().nonnegative().default(0),
   /** City and state, for market and tax questions. */
   homeLocation: z.string().optional(),
+  /** The base pay the person is aiming for, per year (or per hour for hourly roles). */
+  targetBase: z.number().nonnegative().optional(),
+  /** The lowest base pay the person would accept. Offers below it get a pre-check warning. */
+  walkAwayBase: z.number().nonnegative().optional(),
 });
 export type PayProfile = z.infer<typeof payProfileSchema>;
+
+// ---------------------------------------------------------------------------
+// Onboarding, offers and debriefs (schema version 2)
+// ---------------------------------------------------------------------------
+
+export const ONBOARDING_CATEGORIES = ["Offer", "Pre-employment", "Agreements", "Tax", "Eligibility", "Payroll", "Benefits", "Day one", "Close out"] as const;
+export const TASK_OWNERS = ["me", "employer", "both"] as const;
+export const TASK_STATUSES = ["Not started", "In progress", "Waiting on employer", "Done"] as const;
+export type OnboardingCategory = (typeof ONBOARDING_CATEGORIES)[number];
+export type TaskOwner = (typeof TASK_OWNERS)[number];
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+/**
+ * One step between accepting an offer and settling in. C3 tracks only whether
+ * it's done: sensitive values (SSNs, ID numbers, bank details, tax figures)
+ * stay in the employer's portal. See lib/onboarding/sensitive.ts.
+ */
+export const onboardingTaskSchema = z.object({
+  ...baseRecord,
+  opportunityId: id,
+  category: z.enum(ONBOARDING_CATEGORIES),
+  title: z.string().trim().min(1),
+  owner: z.enum(TASK_OWNERS),
+  dueDate: isoDate.optional(),
+  status: z.enum(TASK_STATUSES),
+  portalUrl: z.string().optional(),
+  notes: z.string().optional(),
+  /** When an agreement was signed. Only agreement tasks have one. */
+  signedDate: isoDate.optional(),
+  guidance: z.string().optional(),
+  /** The template step it came from, so later versions can update guidance. */
+  key: z.string().optional(),
+});
+export type OnboardingTask = z.infer<typeof onboardingTaskSchema>;
+
+/** What was set up when the offer was accepted. */
+export const onboardingInfoSchema = z.object({
+  startDate: isoDate,
+  /** Two-letter US state code. */
+  workState: z.string().regex(/^[A-Z]{2}$/),
+  portalUrl: z.string().optional(),
+  /** Field names filled in from the opportunity, for "Filled in from this opportunity". */
+  carriedOver: z.array(z.string()),
+  generatedAt: isoDate,
+});
+export type OnboardingInfo = z.infer<typeof onboardingInfoSchema>;
+
+/** A previous version of an opportunity's comp, saved whenever a comp field changes. */
+export const compVersionSchema = z.object({
+  id,
+  /** When the change was saved. */
+  at: isoDate,
+  /** The comp before that save, or null when there was none. */
+  previous: compPackageSchema.nullable(),
+});
+export type CompVersion = z.infer<typeof compVersionSchema>;
+
+/** A market data point the person recorded, with where and when it came from. */
+export const benchmarkSchema = z.object({
+  id,
+  label: z.string().trim().min(1),
+  min: z.number().nonnegative(),
+  max: z.number().nonnegative().optional(),
+  source: z.string().trim().min(1),
+  date: isoDate,
+});
+export type Benchmark = z.infer<typeof benchmarkSchema>;
+
+export const NOT_IN_DOCUMENT = "Not in your document";
+
+/** A benefits summary explained in plain language, saved after approval. */
+export const benefitsExplanationSchema = z.object({
+  plans: z.array(z.object({ name: z.string().trim().min(1), plainLanguage: z.string().trim().min(1) })).max(12),
+  /** Columns are the fields the pasted text actually contains. */
+  comparison: z.object({
+    fields: z.array(z.string().trim().min(1)).max(10),
+    rows: z.array(z.object({ plan: z.string().trim().min(1), values: z.array(z.string()) })).max(12),
+  }),
+  questionsForHr: z.array(z.string().trim().min(1)).max(10),
+  terms: z.array(z.object({ term: z.string().trim().min(1), meaning: z.string().trim().min(1) })).max(12),
+  savedAt: isoDate.optional(),
+});
+export type BenefitsExplanation = z.infer<typeof benefitsExplanationSchema>;
+
+export const debriefSchema = z.object({
+  notes: z.string(),
+  /** How it went, 1 to 5. */
+  rating: z.number().int().min(1).max(5).optional(),
+  summary: z.string().optional(),
+  strongMoments: z.array(z.string()).optional(),
+  gaps: z.array(z.string()).optional(),
+  followUps: z.array(z.string()).optional(),
+  savedAt: isoDate,
+});
+export type Debrief = z.infer<typeof debriefSchema>;
 
 // ---------------------------------------------------------------------------
 // Entities
@@ -251,6 +352,11 @@ export const opportunitySchema = z.object({
   interviewRounds: z.array(interviewRoundSchema),
   comp: compPackageSchema.optional(),
   notes: z.string().optional(),
+  /** Earlier versions of comp, oldest first. */
+  compHistory: z.array(compVersionSchema).optional(),
+  benchmarks: z.array(benchmarkSchema).optional(),
+  benefits: benefitsExplanationSchema.optional(),
+  onboarding: onboardingInfoSchema.optional(),
 });
 export type Opportunity = z.infer<typeof opportunitySchema>;
 
@@ -275,6 +381,7 @@ export const interviewSchema = z.object({
   interviewers: z.array(z.string()),
   prepNotes: z.string().optional(),
   outcome: z.string().optional(),
+  debrief: debriefSchema.optional(),
 });
 export type Interview = z.infer<typeof interviewSchema>;
 
@@ -308,6 +415,7 @@ export const documentSchema = z.object({
   interviews: z.array(interviewSchema),
   contacts: z.array(contactSchema),
   resumeVersions: z.array(resumeVersionSchema),
+  onboardingTasks: z.array(onboardingTaskSchema),
 });
 export type C3Document = z.infer<typeof documentSchema>;
 
@@ -330,7 +438,20 @@ export function parseDocumentJson(raw: string): ParseResult {
   return validateDocument(data);
 }
 
-export function validateDocument(data: unknown): ParseResult {
+/**
+ * Bring an older backup up to the current version, in memory. Nothing is
+ * dropped: version 2 only adds fields. Loading never writes, so stored data
+ * becomes version 2 at the next save.
+ */
+export function migrateDocument(data: unknown): unknown {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return data;
+  const d = data as Record<string, unknown>;
+  if (d.schemaVersion === 1) return { ...d, schemaVersion: 2, onboardingTasks: [] };
+  return data;
+}
+
+export function validateDocument(input: unknown): ParseResult {
+  const data = migrateDocument(input);
   const result = documentSchema.safeParse(data);
   if (result.success) {
     const integrity = checkIntegrity(result.data);
@@ -340,7 +461,7 @@ export function validateDocument(data: unknown): ParseResult {
   const first = result.error.issues[0];
   const where = first?.path.length ? ` (at ${first.path.join(".")})` : "";
   if (first?.path[0] === "schemaVersion") {
-    return { ok: false, error: "This file isn't a C3 version 1 backup." };
+    return { ok: false, error: `This file isn't a C3 backup this version can read (it supports versions ${SUPPORTED_SCHEMA_VERSIONS.join(" and ")}).` };
   }
   return {
     ok: false,
@@ -364,6 +485,9 @@ function checkIntegrity(doc: C3Document): string | null {
   }
   if (doc.interviews.some((i) => !oppIds.has(i.opportunityId))) {
     return "This file has an interview for an opportunity that doesn't exist.";
+  }
+  if (doc.onboardingTasks.some((t) => !oppIds.has(t.opportunityId))) {
+    return "This file has an onboarding task for an opportunity that doesn't exist.";
   }
   return null;
 }

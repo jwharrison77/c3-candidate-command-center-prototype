@@ -1,6 +1,6 @@
 import { addDays, format } from "date-fns";
 import { localInputToIsoWithOffset, toDateInputValue } from "@/lib/derive";
-import { ADDITIONS_KIND, type Additions } from "@/lib/merge";
+import { ADDITIONS_KIND, ADDITIONS_VERSION, type Additions } from "@/lib/merge";
 import {
   BALL_IN_COURT,
   CLOSED_REASONS,
@@ -11,7 +11,6 @@ import {
   INTERVIEW_FORMATS,
   RATE_TYPES,
   ROUND_STATUSES,
-  SCHEMA_VERSION,
   SOURCES,
   STAGE_IDS,
   WORK_MODES,
@@ -47,7 +46,7 @@ export function buildExample(doc: C3Document, now: Date): Additions {
   const day = (offset: number) => toDateInputValue(addDays(now, offset));
   const at = (offset: number, hm: string) => localInputToIsoWithOffset(`${day(offset)}T${hm}`);
   return {
-    schemaVersion: SCHEMA_VERSION,
+    schemaVersion: ADDITIONS_VERSION,
     kind: ADDITIONS_KIND,
     contacts: [
       {

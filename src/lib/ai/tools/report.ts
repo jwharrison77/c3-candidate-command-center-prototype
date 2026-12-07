@@ -50,7 +50,9 @@ export interface ReportRow {
 }
 
 export interface ReportResult {
-  spec: ReportSpec;
+  /** The spec it was built from. Built-in reports that no spec can express have none, and can't be pinned. */
+  spec?: ReportSpec;
+  chart: ReportSpec["chart"];
   title: string;
   unit: "count" | "percent" | "days";
   /** Column heading for the group. */
@@ -86,7 +88,7 @@ function groupKeys(doc: C3Document, spec: ReportSpec, opps: Opportunity[]): { ke
   }
 }
 
-const weekKey = (d: Date) => format(startOfWeek(d, { weekStartsOn: 1 }), "yyyy-MM-dd");
+export const weekKey = (d: Date) => format(startOfWeek(d, { weekStartsOn: 1 }), "yyyy-MM-dd");
 
 function keyOf(o: Opportunity, spec: ReportSpec): string {
   switch (spec.groupBy) {
@@ -101,7 +103,7 @@ function keyOf(o: Opportunity, spec: ReportSpec): string {
   }
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function computeReport(doc: C3Document, input: z.input<typeof reportSpecSchema>, now: Date): ReportResult {
   const spec = reportSpecSchema.parse(input);
@@ -141,6 +143,7 @@ export function computeReport(doc: C3Document, input: z.input<typeof reportSpecS
 
   return {
     spec,
+    chart: spec.chart,
     title,
     unit,
     groupLabel: GROUP_LABELS[spec.groupBy][0].toUpperCase() + GROUP_LABELS[spec.groupBy].slice(1),
@@ -161,7 +164,8 @@ function fmt(v: number, unit: ReportResult["unit"]): string {
   return unit === "percent" ? `${v}%` : unit === "days" ? plural(v, "day") : String(v);
 }
 
-function summarize(rows: ReportRow[], unit: ReportResult["unit"]): string {
+/** One sentence on the key finding. Written by code, never the model. */
+export function summarize(rows: ReportRow[], unit: ReportResult["unit"]): string {
   const measured = rows.filter((r): r is ReportRow & { value: number } => r.value !== null);
   if (!measured.length) return "There isn't enough data in this range to measure yet.";
   if (unit === "count") {

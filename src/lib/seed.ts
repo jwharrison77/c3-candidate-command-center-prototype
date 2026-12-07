@@ -247,5 +247,6 @@ export function buildSeed(now: Date = new Date()): C3Document {
     interviews,
     contacts,
     resumeVersions,
+    onboardingTasks: [],
   };
 }
