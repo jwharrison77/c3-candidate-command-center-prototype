@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Briefcase, CalendarPlus, MessageSquarePlus, Plus } from "lucide-react";
+import { ArrowLeft, Briefcase, CalendarPlus, ListChecks, MessageSquarePlus, Plus, Sparkles } from "lucide-react";
+import { defaultFilter } from "cmdk";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,8 @@ import { EventForm, InterviewForm, NewOpportunityForm } from "@/components/c3/fo
 import { findStage } from "@/lib/derive";
 import type { Opportunity } from "@/lib/schema";
 import { useC3, useDoc, type CommandMode } from "@/lib/store/context";
+import { useAi } from "@/lib/ai/context";
+import { countBySeverity, runAudit } from "@/lib/ai/audit";
 
 type View =
   | { kind: "root" }
@@ -36,6 +39,13 @@ const TITLES: Record<View["kind"], string> = {
   "schedule-interview": "Schedule interview",
 };
 
+/** "Ask C3: …" matches anything typed, so it ranks below every real match and is the top result only when nothing else matches. */
+const ASK_VALUE_PREFIX = "ask c3 ";
+function rankAskLast(value: string, search: string, keywords?: string[]): number {
+  if (value.startsWith(ASK_VALUE_PREFIX)) return search.trim() ? 0.001 : 1;
+  return defaultFilter(value, search, keywords);
+}
+
 export function CommandBar() {
   const { command, closeCommand, openCommand } = useC3();
   return (
@@ -47,10 +57,16 @@ export function CommandBar() {
 }
 
 function CommandBody({ initial }: { initial: View }) {
-  const { closeCommand } = useC3();
+  const { closeCommand, announce } = useC3();
+  const ai = useAi();
   const doc = useDoc();
   const router = useRouter();
   const [view, setView] = useState<View>(initial);
+  const [search, setSearch] = useState("");
+  const go = (v: View) => {
+    setSearch("");
+    setView(v);
+  };
   // Opened from a shortcut, not a Radix Trigger, so restore focus ourselves on close.
   const [returnTo] = useState(() => document.activeElement as HTMLElement | null);
 
@@ -69,7 +85,7 @@ function CommandBody({ initial }: { initial: View }) {
   );
 
   const back = (
-    <Button variant="ghost" size="sm" onClick={() => setView({ kind: "root" })}>
+    <Button variant="ghost" size="sm" onClick={() => go({ kind: "root" })}>
       <ArrowLeft aria-hidden="true" />
       Back
     </Button>
@@ -97,9 +113,11 @@ function CommandBody({ initial }: { initial: View }) {
         </DialogDescription>
 
         {view.kind === "root" || view.kind === "pick" ? (
-          <Command key={view.kind} loop className="rounded-none!">
+          <Command key={view.kind} loop filter={rankAskLast} className="rounded-none!">
             <CommandInput
               autoFocus
+              value={search}
+              onValueChange={setSearch}
               aria-label={view.kind === "pick" ? "Search opportunities" : "Search actions and opportunities"}
               placeholder={view.kind === "pick" ? "Search opportunities…" : "Type an action or a company…"}
             />
@@ -108,18 +126,34 @@ function CommandBody({ initial }: { initial: View }) {
               {view.kind === "root" ? (
                 <>
                   <CommandGroup heading="Actions">
-                    <CommandItem value="New opportunity add create" onSelect={() => setView({ kind: "new-opportunity" })} className={ITEM}>
+                    <CommandItem value="New opportunity add create" onSelect={() => go({ kind: "new-opportunity" })} className={ITEM}>
                       <Plus aria-hidden="true" />
                       New Opportunity
                       <CommandShortcut>N</CommandShortcut>
                     </CommandItem>
-                    <CommandItem value="Log event activity" onSelect={() => setView({ kind: "pick", purpose: "log-event" })} className={ITEM} disabled={!opps.length}>
+                    <CommandItem value="Log event activity" onSelect={() => go({ kind: "pick", purpose: "log-event" })} className={ITEM} disabled={!opps.length}>
                       <MessageSquarePlus aria-hidden="true" />
                       Log Event for an Opportunity
                     </CommandItem>
-                    <CommandItem value="Schedule interview" onSelect={() => setView({ kind: "pick", purpose: "schedule-interview" })} className={ITEM} disabled={!opps.length}>
+                    <CommandItem value="Schedule interview" onSelect={() => go({ kind: "pick", purpose: "schedule-interview" })} className={ITEM} disabled={!opps.length}>
                       <CalendarPlus aria-hidden="true" />
                       Schedule Interview
+                    </CommandItem>
+                    <CommandItem
+                      value="Run pipeline audit check issues"
+                      onSelect={() => {
+                        const at = new Date();
+                        ai.markAuditRun(at);
+                        const c = countBySeverity(runAudit(doc, at));
+                        const total = c.high + c.medium + c.low;
+                        closeCommand();
+                        router.push("/#audit");
+                        announce(total ? `Audit complete: ${total} ${total === 1 ? "issue" : "issues"}, ${c.high} high, ${c.medium} medium, ${c.low} low` : "Audit complete: no issues found");
+                      }}
+                      className={ITEM}
+                    >
+                      <ListChecks aria-hidden="true" />
+                      Run Audit
                     </CommandItem>
                   </CommandGroup>
                   {opps.length ? (
@@ -132,10 +166,25 @@ function CommandBody({ initial }: { initial: View }) {
                       )}
                     </CommandGroup>
                   ) : null}
+                  <CommandGroup heading="Ask C3">
+                    {/* Always listed; rankAskLast keeps it below real matches. */}
+                    <CommandItem
+                      value={`${ASK_VALUE_PREFIX}${search}`}
+                      onSelect={() => {
+                        closeCommand();
+                        ai.openAsk(search);
+                      }}
+                      className={ITEM}
+                    >
+                      <Sparkles aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{search.trim() ? `Ask C3: ${search.trim()}` : "Ask C3"}</span>
+                      {ai.singleKeyShortcuts ? <CommandShortcut>/</CommandShortcut> : null}
+                    </CommandItem>
+                  </CommandGroup>
                 </>
               ) : (
                 <CommandGroup heading={view.purpose === "log-event" ? "Log an event for…" : "Schedule an interview with…"}>
-                  {opps.map((o) => oppItem(o, () => setView({ kind: view.purpose, opportunityId: o.id })))}
+                  {opps.map((o) => oppItem(o, () => go({ kind: view.purpose, opportunityId: o.id })))}
                 </CommandGroup>
               )}
             </CommandList>

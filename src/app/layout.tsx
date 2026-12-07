@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { AppShell } from "@/components/c3/app-shell";
 import { C3Provider } from "@/lib/store/context";
+import { AiProvider } from "@/lib/ai/context";
 import { themeBootScript } from "@/lib/store/storage";
 import "./globals.css";
 
@@ -35,7 +36,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full">
         <C3Provider>
-          <AppShell>{children}</AppShell>
+          <AiProvider>
+            <AppShell>{children}</AppShell>
+          </AiProvider>
         </C3Provider>
       </body>
     </html>
