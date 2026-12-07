@@ -23,7 +23,7 @@ const when = (iso: string) => {
 const KIND_WORD: Record<NoteSubject["kind"], string> = { candidate: "candidate", hire: "new hire" };
 
 /** A note's text with each mention picked out. */
-function NoteBody({ note }: { note: Note }) {
+export function NoteBody({ note }: { note: Note }) {
   return (
     <p className="break-words whitespace-pre-wrap">
       {noteParts(note).map((p, i) =>
@@ -39,7 +39,7 @@ function NoteBody({ note }: { note: Note }) {
   );
 }
 
-function NoteMeta({ doc, note }: { doc: TeamDoc; note: Note }) {
+export function NoteMeta({ doc, note }: { doc: TeamDoc; note: Note }) {
   return (
     <p className="text-sm text-muted-foreground">
       <span className="font-medium text-foreground">{staffLabel(doc, note.author)}</span>
