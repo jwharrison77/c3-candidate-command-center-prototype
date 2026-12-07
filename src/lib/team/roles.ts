@@ -79,7 +79,7 @@ function scopeRecords(doc: TeamDoc, viewer: Viewer): TeamDoc {
     case "recruiter": {
       const requisitions = doc.requisitions.filter((r) => r.recruiter === v.person);
       const ids = new Set(requisitions.map((r) => r.id));
-      return { ...doc, requisitions, candidates: doc.candidates.filter((c) => ids.has(c.requisitionId)), hires: [], compliance: [] };
+      return { ...doc, requisitions, candidates: doc.candidates.filter((c) => ids.has(c.requisitionId)), hires: [], workers: [], compliance: [] };
     }
     case "hiring-manager": {
       const requisitions = doc.requisitions.filter((r) => r.hiringManager === v.person);
@@ -89,6 +89,8 @@ function scopeRecords(doc: TeamDoc, viewer: Viewer): TeamDoc {
         requisitions,
         candidates: doc.candidates.filter((c) => ids.has(c.requisitionId)),
         hires: doc.hires.filter((h) => h.manager === v.person),
+        // Their direct reports, past and present.
+        workers: doc.workers.filter((w) => w.manager === v.person),
         compliance: [],
       };
     }
@@ -98,6 +100,7 @@ function scopeRecords(doc: TeamDoc, viewer: Viewer): TeamDoc {
         requisitions: [],
         candidates: [],
         hires: doc.hires.map((h) => ({ ...h, tasks: h.tasks.filter(IT_OWNED) })).filter((h) => h.tasks.length),
+        workers: [],
         compliance: [],
       };
   }
@@ -107,12 +110,12 @@ function scopeRecords(doc: TeamDoc, viewer: Viewer): TeamDoc {
 // What each role can open and change
 // ---------------------------------------------------------------------------
 
-export type Area = "requisitions" | "onboarding" | "compliance" | "trends" | "state-rules";
+export type Area = "requisitions" | "onboarding" | "compliance" | "trends" | "state-rules" | "people";
 
 const AREAS: Record<Role, Area[]> = {
-  "hr-admin": ["requisitions", "onboarding", "compliance", "trends", "state-rules"],
-  recruiter: ["requisitions"],
-  "hiring-manager": ["requisitions", "onboarding", "state-rules"],
+  "hr-admin": ["requisitions", "onboarding", "compliance", "trends", "state-rules", "people"],
+  recruiter: ["requisitions", "people"],
+  "hiring-manager": ["requisitions", "onboarding", "state-rules", "people"],
   it: ["onboarding"],
 };
 
@@ -135,6 +138,12 @@ function ownsWork(v: Viewer, owner: TaskOwner): boolean {
 export const canCheckTask = (v: Viewer, t: OnboardingTask) => !t.steps?.length && ownsWork(v, t.owner);
 
 export const canCheckStep = (v: Viewer, s: TaskStep) => ownsWork(v, s.owner);
+
+/** Salary, pay rate and bill rate are HR only. */
+export const canSeePay = (v: Viewer) => v.role === "hr-admin";
+
+/** Rehire status, so recruiters know before they move a returning candidate forward. */
+export const canSeeRehire = (v: Viewer) => v.role === "hr-admin" || v.role === "recruiter";
 
 /** Choose who's responsible for a step. */
 export const canAssign = (v: Viewer) => v.role === "hr-admin";

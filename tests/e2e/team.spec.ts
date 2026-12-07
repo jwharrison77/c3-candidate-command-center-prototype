@@ -508,3 +508,57 @@ test.describe("phones", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Hiring dashboard" })).toBeVisible();
   });
 });
+
+test("People lists candidates, employees and contractors, with pay for HR and rehire status for recruiters", async ({ page }) => {
+  await page.goto("/team/");
+  await page.getByRole("link", { name: "Go to People" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
+  const table = page.getByRole("table");
+  for (const col of ["Name", "Type", "Title", "Department", "Rate", "Bill Rate", "Salary", "Hire Date", "Termination Date", "Rehire Status"]) {
+    await expect(table.getByRole("columnheader", { name: col, exact: true })).toBeVisible();
+  }
+  const kenji = table.getByRole("row", { name: /Kenji Moreau/ });
+  await expect(kenji).toContainText("Contractor");
+  await expect(kenji).toContainText("$105.00");
+  await expect(kenji).toContainText("Contract ends");
+
+  // Sorting by salary puts the highest first, and says so.
+  await table.getByRole("button", { name: "Salary" }).click();
+  await expect(table.getByRole("columnheader", { name: "Salary" })).toHaveAttribute("aria-sort", "descending");
+  await expect(table.getByRole("rowheader").first()).toHaveText("Dana Whitlock");
+  await expect(liveRegion(page)).toHaveText("Sorted by Salary, highest first");
+
+  // Former workers carry their rehire status.
+  await page.getByLabel("Show").selectOption("former");
+  await page.getByRole("button", { name: "Employees", exact: true }).click();
+  await expect(table.getByRole("row", { name: /Dylan Prescott/ })).toContainText("Not Eligible");
+  await expect(table.getByRole("row", { name: /Harper Liang/ })).toContainText("Eligible for Rehire");
+  await page.getByLabel("Search").fill("nobody here");
+  await expect(page.getByText("No one matches these filters")).toBeVisible();
+  await page.getByRole("button", { name: "Show Everyone" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Showing/ })).toHaveText(/Showing (\d+) of \1 people/);
+
+  // A recruiter sees their candidates, a returning one's rehire status, and no pay.
+  await roleBar(page).getByLabel("Role").selectOption("recruiter");
+  await roleBar(page).getByLabel("Recruiter", { exact: true }).selectOption("Milo Vance");
+  await expect(table.getByRole("columnheader", { name: "Salary" })).toHaveCount(0);
+  await expect(page.getByText("Pay is visible to HR only.")).toBeVisible();
+  const row = table.getByRole("row").filter({ hasText: "Worked here until Sep 27, 2024" });
+  await expect(row).toContainText("Candidate");
+  await expect(row).toContainText("Eligible for Rehire");
+
+  // IT doesn't work with people records.
+  await roleBar(page).getByLabel("Role").selectOption("it");
+  await expect(page.getByRole("heading", { level: 1, name: "Not part of the IT view" })).toBeVisible();
+});
+
+test("on a phone the People table scrolls inside its own region, not the page", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/team/people/");
+  const region = page.getByRole("region", { name: /^People/ });
+  await expect(region).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await region.focus();
+  await expect(region).toBeFocused();
+});
