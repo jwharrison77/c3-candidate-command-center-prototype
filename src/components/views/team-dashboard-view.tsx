@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, ChartColumn, ClipboardCheck, Hourglass, LayoutGrid, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/c3/badges";
+import { MentionsForYou } from "@/components/team/notes";
 import { CompliancePill, DuePill, formatDay, formatLongDay, SectionCard } from "@/components/team/parts";
 import {
   AcceptanceMeter,
@@ -197,6 +198,8 @@ export function TeamDashboardView() {
           )}
         </SectionCard>
       ) : null}
+
+      <MentionsForYou />
 
       {yours ? (
         <SectionCard

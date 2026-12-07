@@ -17,8 +17,9 @@ import { WORK_STATES } from "@/lib/team/state-rules";
  * 4: tasks and their steps have named assignees and record who completed them and
  *    when, the team has members, hires have an email for the welcome email, and
  *    candidates have profile links.
+ * 5: notes on candidates and new hires, with @mentions of team members.
  */
-export const TEAM_SCHEMA_VERSION = 4;
+export const TEAM_SCHEMA_VERSION = 5;
 
 export const WORKER_TYPES = ["employee", "contractor"] as const;
 export const REQ_STATUSES = ["open", "on-hold", "filled"] as const;
@@ -171,6 +172,26 @@ export const complianceItemSchema = z.object({
 });
 export type ComplianceItem = z.infer<typeof complianceItemSchema>;
 
+export const NOTE_SUBJECTS = ["candidate", "hire"] as const;
+export type NoteSubjectKind = (typeof NOTE_SUBJECTS)[number];
+
+export const noteSchema = z.object({
+  id: z.string().min(1),
+  /** What the note is about. */
+  subject: z.object({ kind: z.enum(NOTE_SUBJECTS), id: z.string().min(1) }),
+  /** Who wrote it, by name. */
+  author: z.string().min(1),
+  body: z.string().min(1),
+  /** People mentioned with @Name, by name. */
+  mentions: z.array(z.string()),
+  /** Set when the note shares a candidate with someone. */
+  share: z.boolean().optional(),
+  /** ISO date and time. */
+  createdAt: z.string().min(1),
+});
+export type Note = z.infer<typeof noteSchema>;
+export type NoteSubject = Note["subject"];
+
 export const monthlyStatSchema = z.object({
   /** YYYY-MM */
   month: z.string().regex(/^\d{4}-\d{2}$/),
@@ -188,6 +209,8 @@ export const teamDocSchema = z.object({
   candidates: z.array(candidateSchema),
   hires: z.array(hireSchema),
   compliance: z.array(complianceItemSchema),
+  /** Newest last. */
+  notes: z.array(noteSchema),
   /** Oldest first. The last entry is the current month. */
   history: z.array(monthlyStatSchema),
 });

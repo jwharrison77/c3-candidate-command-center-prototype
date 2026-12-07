@@ -300,6 +300,76 @@ test("candidates have profile links that open in a new tab, and only web address
   await expect(page.getByRole("button", { name: `Edit links for ${name}` })).toBeFocused();
 });
 
+test("notes on a new hire mention people, and warn when someone can't open the record", async ({ page }) => {
+  await page.goto("/team/onboarding/#hire-hire-marco");
+  await page.getByRole("button", { name: "Notes (1) for Marco Ellison" }).click();
+  const dialog = page.getByRole("dialog", { name: "Notes on Marco Ellison" });
+  await expect(dialog.getByRole("list", { name: "Notes on Marco Ellison" })).toContainText("Renata Okafor (Hiring Manager)");
+  await expect(dialog.locator("strong", { hasText: "@Sam Reyes" })).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Post Note" }).click();
+  await expect(dialog.getByText("Write a note first.")).toBeVisible();
+
+  const note = dialog.getByLabel("Add a Note");
+  await note.fill("Payroll needs the start date confirmed.");
+  await dialog.getByLabel("Mention Someone").selectOption("Elliot Brandt");
+  await dialog.getByRole("button", { name: "Add Mention" }).click();
+  await expect(note).toHaveValue("Payroll needs the start date confirmed. @Elliot Brandt ");
+  await expect(note).toBeFocused();
+  // Finance has no role that can open new hires in this demo, so the writer is warned first.
+  await expect(dialog).toContainText("Elliot Brandt (Finance) can't open this new hire in their role");
+  await note.fill("@Noor Haddad can you set up the second monitor?");
+  await expect(dialog).not.toContainText("can't open this new hire");
+  await dialog.getByRole("button", { name: "Post Note" }).click();
+  await expect(liveRegion(page)).toHaveText("Note posted. Mentioned Noor Haddad");
+  await expect(dialog.getByRole("list", { name: "Notes on Marco Ellison" }).getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.getByRole("list", { name: "Notes on Marco Ellison" }).getByRole("listitem").first()).toContainText("Teresa Quintero (HR)");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Notes (2) for Marco Ellison" })).toBeVisible();
+});
+
+test("a candidate is shared with a colleague, who sees it in Mentions for you", async ({ page }) => {
+  await page.goto("/team/requisition/?id=req-csr");
+  const card = page.locator("li", { has: page.getByRole("button", { name: /^Notes for / }) }).first();
+  const name = (await card.getByRole("heading").textContent())!.trim();
+  await card.getByRole("button", { name: `Notes for ${name}` }).click();
+  const dialog = page.getByRole("dialog", { name: `Notes on ${name}` });
+  await expect(dialog).toContainText("No notes yet.");
+  const share = dialog.getByRole("form", { name: `Share ${name}` });
+  await share.getByRole("button", { name: "Share Candidate" }).click();
+  await expect(share.getByText("Choose who to share with.")).toBeVisible();
+  await share.getByLabel("Share With").selectOption("Ava Lindqvist");
+  await expect(share).toContainText("Ava Lindqvist (Recruiting) can't open this candidate in their role");
+  await share.getByLabel("Share With").selectOption("Lena Fairbanks");
+  await expect(share).not.toContainText("can't open");
+  await share.getByLabel("Message").fill("Worth a phone screen this week.");
+  await share.getByRole("button", { name: "Share Candidate" }).click();
+  await expect(liveRegion(page)).toHaveText(`Shared ${name} with Lena Fairbanks`);
+  await expect(dialog.getByRole("list", { name: `Notes on ${name}` })).toContainText(`Teresa Quintero (HR) shared this`);
+  await page.keyboard.press("Escape");
+
+  await page.goto("/team/");
+  await roleBar(page).getByLabel("Role").selectOption("hiring-manager");
+  await roleBar(page).getByLabel("Hiring Manager", { exact: true }).selectOption("Lena Fairbanks");
+  const mentions = page.getByRole("region", { name: "Mentions for you" });
+  const first = mentions.getByRole("listitem").first();
+  await expect(first).toContainText(`Shared ${name} with @Lena Fairbanks: Worth a phone screen this week.`);
+  await first.getByRole("link", { name: `${name}: Candidate for Patient Support Representative` }).click();
+  await expect(page).toHaveURL(/\/team\/requisition\/\?id=req-csr$/);
+});
+
+test("Mentions for you follows the role you're viewing as", async ({ page }) => {
+  await page.goto("/team/");
+  const mentions = page.getByRole("region", { name: "Mentions for you" });
+  await expect(mentions).toContainText("In this demo, you're viewing as Teresa Quintero.");
+  await expect(mentions.getByRole("link", { name: /^Jordan Pike: New hire/ })).toBeVisible();
+  await roleBar(page).getByLabel("Role").selectOption("it");
+  await expect(mentions).toContainText("Notes that mention Sam Reyes (IT)");
+  await expect(mentions.getByRole("link", { name: /^Marco Ellison: New hire/ })).toBeVisible();
+  await roleBar(page).getByLabel("Role").selectOption("recruiter");
+  await expect(mentions).toContainText("No one has mentioned you yet.");
+});
+
 test("the dashboard explains how sensitive data is handled", async ({ page }) => {
   await page.goto("/team/");
   const section = page.getByRole("region", { name: "How this demo handles sensitive data" });

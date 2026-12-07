@@ -63,6 +63,15 @@ const IT_OWNED = (t: OnboardingTask) => t.owner === "it" || !!t.steps?.some((s) 
  * are made by id against the full document.
  */
 export function scopeDoc(doc: TeamDoc, viewer: Viewer): TeamDoc {
+  const scoped = scopeRecords(doc, viewer);
+  if (scoped === doc) return doc;
+  // Notes follow their record: no one reads notes on a candidate or hire they can't see.
+  const candidates = new Set(scoped.candidates.map((c) => c.id));
+  const hires = new Set(scoped.hires.map((h) => h.id));
+  return { ...scoped, notes: doc.notes.filter((n) => (n.subject.kind === "candidate" ? candidates : hires).has(n.subject.id)) };
+}
+
+function scopeRecords(doc: TeamDoc, viewer: Viewer): TeamDoc {
   const v = resolveViewer(doc, viewer);
   switch (v.role) {
     case "hr-admin":

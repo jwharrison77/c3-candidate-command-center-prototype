@@ -53,6 +53,17 @@ for (const scheme of ["light", "dark"] as const) {
       expect(await seriousViolations(page)).toEqual([]);
     });
 
+    test("the notes dialog with a share warning has no serious violations", async ({ page }) => {
+      await page.goto("/team/requisition/?id=req-csr");
+      await expect(page.locator("main h1")).toBeVisible();
+      await page.getByRole("button", { name: /^Notes \(1\) for / }).first().click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Share With").selectOption("Sam Reyes");
+      await expect(dialog).toContainText("can't open this candidate");
+      await page.waitForTimeout(250);
+      expect(await seriousViolations(page)).toEqual([]);
+    });
+
     test("Compare Pay with comp shown and every section open has no serious violations", async ({ page }) => {
       await page.goto("/pay/?demo=1");
       await expect(page.locator("main h1")).toBeVisible();

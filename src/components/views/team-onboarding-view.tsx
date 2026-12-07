@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, NativeSelect, TextInput } from "@/components/c3/field";
 import { CompliancePill, DuePill, formatDay, formatLongDay, RuleNote, SectionCard, WorkerPill, WorkStateField } from "@/components/team/parts";
+import { NotesButton } from "@/components/team/notes";
 import { AssigneeSelect, AssigneeText, CompletedNote, TaskSteps } from "@/components/team/task-steps";
 import { WelcomeEmailButton } from "@/components/team/welcome-email-dialog";
 import { isEmail } from "@/lib/team/welcome-email";
@@ -188,12 +189,15 @@ function HireCard({ hire, defaultOpen }: { hire: Hire; defaultOpen: boolean }) {
       </div>
 
       <Collapsible open={open} onOpenChange={setOpen} className="grid gap-4">
-        <CollapsibleTrigger asChild>
-          <Button variant="outline" size="lg" className="w-fit">
-            <ChevronDown aria-hidden="true" className={cn("motion-safe:transition-transform", open && "rotate-180")} />
-            {open ? "Hide Checklist" : "Show Checklist"}
-          </Button>
-        </CollapsibleTrigger>
+        <div className="flex flex-wrap items-center gap-2">
+          <CollapsibleTrigger asChild>
+            <Button variant="outline" size="lg" className="w-fit">
+              <ChevronDown aria-hidden="true" className={cn("motion-safe:transition-transform", open && "rotate-180")} />
+              {open ? "Hide Checklist" : "Show Checklist"}
+            </Button>
+          </CollapsibleTrigger>
+          <NotesButton subject={{ kind: "hire", id: hire.id }} name={hire.name} />
+        </div>
         <CollapsibleContent className="grid gap-5">
           {ONBOARDING_PHASES.map((phase) => {
             const tasks = hire.tasks.filter((t) => t.phase === phase);
