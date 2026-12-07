@@ -9,11 +9,14 @@ import {
   Pause,
   Play,
   Plus,
+  Link2,
   Trash2,
   UserPlus,
   Wallet,
   X,
 } from "lucide-react";
+import { LinkFields, LinksDialog, ProfileLinkList, submitLinks } from "@/components/c3/profile-links";
+import { linkList, type LinkKind, type ProfileLinks } from "@/lib/links";
 import { Button } from "@/components/ui/button";
 import { SortableList, arrayMove } from "@/components/c3/sortable-list";
 import {
@@ -66,6 +69,7 @@ import {
   WORK_MODES,
   type ClosedReason,
   type CompPackage,
+  type Contact,
   type ContactType,
   type InterviewRound,
   type Opportunity,
@@ -558,11 +562,20 @@ function InterviewsList({ opp, now }: { opp: Opportunity; now: Date }) {
 // Contacts
 // ---------------------------------------------------------------------------
 
+/** A contact's links in one set. LinkedIn is stored on its own, as linkedinUrl. */
+const contactLinks = (c: Contact): ProfileLinks => ({ ...c.links, linkedin: c.linkedinUrl });
+
+function splitContactLinks(links: ProfileLinks): Pick<Contact, "linkedinUrl" | "links"> {
+  const { linkedin, ...rest } = links;
+  return { linkedinUrl: linkedin, links: Object.values(rest).some(Boolean) ? rest : undefined };
+}
+
 function ContactsSection({ opp }: { opp: Opportunity }) {
   const doc = useDoc();
   const { guard } = useActions();
   const [adding, setAdding] = useState(false);
   const [existing, setExisting] = useState("");
+  const [editing, setEditing] = useState<Contact | null>(null);
   if (!doc) return null;
   const linked = opp.contactIds
     .map((id) => doc.contacts.find((c) => c.id === id))
@@ -587,17 +600,38 @@ function ContactsSection({ opp }: { opp: Opportunity }) {
                     {c.email}
                   </a>
                 ) : null}
+                <ProfileLinkList links={linkList(contactLinks(c))} owner={c.name} />
               </div>
-              <Button variant="ghost" size="sm" onClick={() => guard((r) => r.unlinkContact(opp.id, c.id), () => `Removed ${c.name} from ${opp.company}`)}>
-                <X aria-hidden="true" />
-                Unlink<span className="sr-only"> {c.name}</span>
-              </Button>
+              <div className="flex flex-wrap gap-1">
+                <Button variant="ghost" size="sm" onClick={() => setEditing(c)}>
+                  <Link2 aria-hidden="true" />
+                  Edit Links<span className="sr-only"> for {c.name}</span>
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => guard((r) => r.unlinkContact(opp.id, c.id), () => `Removed ${c.name} from ${opp.company}`)}>
+                  <X aria-hidden="true" />
+                  Unlink<span className="sr-only"> {c.name}</span>
+                </Button>
+              </div>
             </li>
           ))}
         </ul>
       ) : (
         <p className="text-muted-foreground">No contacts yet. Add the recruiter or hiring manager so you know who to follow up with.</p>
       )}
+
+      {editing ? (
+        <LinksDialog
+          key={editing.id}
+          open
+          name={editing.name}
+          initial={contactLinks(editing)}
+          onClose={() => setEditing(null)}
+          onSave={(links) => {
+            guard((r) => r.updateContact(editing.id, splitContactLinks(links)), () => `Links saved for ${editing.name}`);
+            setEditing(null);
+          }}
+        />
+      ) : null}
 
       {available.length ? (
         <form
@@ -649,7 +683,8 @@ function NewContactForm({ opp, onDone }: { opp: Opportunity; onDone: () => void 
   const [type, setType] = useState<ContactType>("recruiter");
   const [title, setTitle] = useState("");
   const [email, setEmail] = useState("");
-  const [linkedinUrl, setLinkedinUrl] = useState("");
+  const [links, setLinks] = useState<ProfileLinks>({});
+  const [linkErrors, setLinkErrors] = useState<Partial<Record<LinkKind, string>>>({});
   const [error, setError] = useState<string>();
   return (
     <form
@@ -662,6 +697,9 @@ function NewContactForm({ opp, onDone }: { opp: Opportunity; onDone: () => void 
           setError("Enter the contact's name.");
           return;
         }
+        setError(undefined);
+        const clean = submitLinks(e.currentTarget, links, setLinkErrors);
+        if (!clean) return;
         guard(
           (r) =>
             r.createContact(
@@ -671,7 +709,7 @@ function NewContactForm({ opp, onDone }: { opp: Opportunity; onDone: () => void 
                 company: opp.company,
                 title: title.trim() || undefined,
                 email: email.trim() || undefined,
-                linkedinUrl: linkedinUrl.trim() || undefined,
+                ...splitContactLinks(clean),
               },
               opp.id,
             ),
@@ -697,10 +735,8 @@ function NewContactForm({ opp, onDone }: { opp: Opportunity; onDone: () => void 
         </Field>
         <Field label="Title">{(p) => <TextInput {...p} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
         <Field label="Email">{(p) => <TextInput {...p} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
-        <Field label="LinkedIn URL" className="sm:col-span-2">
-          {(p) => <TextInput {...p} type="url" value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} />}
-        </Field>
       </div>
+      <LinkFields values={links} errors={linkErrors} onChange={setLinks} />
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" size="lg" onClick={onDone}>
           Cancel

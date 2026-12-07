@@ -1,4 +1,4 @@
-import type { Hire, OnboardingPhase, OnboardingTask, TaskKind, TaskOwner, WorkerType } from "@/lib/team/schema";
+import type { Hire, OnboardingPhase, OnboardingTask, TaskKind, TaskOwner, TaskStep, TeamMember, WorkerType } from "@/lib/team/schema";
 import { STATE_RULES, type RuleKey, type WorkState } from "@/lib/team/state-rules";
 
 /**
@@ -84,6 +84,8 @@ export interface TaskTemplate {
   months?: number;
   rule?: RuleKey;
   suggestedDate?: boolean;
+  /** Parts owned by different teams. The task is done when all of them are. */
+  steps?: { key: string; title: string; owner: TaskOwner }[];
 }
 
 export const EMPLOYEE_TEMPLATE: TaskTemplate[] = [
@@ -91,7 +93,13 @@ export const EMPLOYEE_TEMPLATE: TaskTemplate[] = [
   { key: "background", phase: "before-start", title: "Background check cleared", detail: "Get written consent first, and follow any state or local fair-chance rules", owner: "hr", kind: "compliance", compliance: true, days: -5 },
   { key: "welcome", phase: "before-start", title: "Welcome email with first-day details sent", owner: "manager", kind: "document", days: -3 },
   { key: "equipment", phase: "before-start", title: "Laptop and equipment shipped", owner: "it", kind: "equipment", days: -3 },
-  { key: "accounts", phase: "before-start", title: "Accounts created (email, HR system, payroll)", owner: "it", kind: "access", days: -1 },
+  { key: "accounts", phase: "before-start", title: "Accounts created (email, HR system, payroll)", owner: "it", kind: "access", days: -1,
+    steps: [
+      { key: "email", title: "Email and calendar account", owner: "it" },
+      { key: "hris", title: "HR system profile", owner: "hr" },
+      { key: "payroll", title: "Payroll record and pay schedule", owner: "finance" },
+    ],
+  },
   { key: "i9-1", phase: "day-1", title: "Form I-9 Section 1 completed", detail: "The employee completes it no later than the first day of work", owner: "new-hire", kind: "compliance", compliance: true, days: 0 },
   { key: "w4", phase: "day-1", title: "Form W-4 submitted", detail: "Sets federal income tax withholding for payroll", owner: "new-hire", kind: "document", days: 0 },
   { key: "deposit", phase: "day-1", title: "Direct deposit set up", owner: "new-hire", kind: "document", days: 0 },
@@ -112,8 +120,18 @@ export const CONTRACTOR_TEMPLATE: TaskTemplate[] = [
   { key: "w9", phase: "before-start", title: "Form W-9 received", detail: "Gives the tax ID needed to file Form 1099-NEC. Contractors don't complete an I-9 or W-4", owner: "finance", kind: "compliance", compliance: true, days: -5 },
   { key: "nda", phase: "before-start", title: "NDA and IP assignment signed", owner: "hr", kind: "document", days: -5 },
   { key: "insurance", phase: "before-start", title: "Certificate of insurance received, if required", owner: "finance", kind: "document", days: -3 },
-  { key: "vendor", phase: "before-start", title: "Vendor and payment setup completed", owner: "finance", kind: "access", days: -2 },
-  { key: "access", phase: "before-start", title: "Limited system access granted, with an end date", owner: "it", kind: "access", days: -1 },
+  { key: "vendor", phase: "before-start", title: "Vendor and payment setup completed", owner: "finance", kind: "access", days: -2,
+    steps: [
+      { key: "vendor", title: "Vendor record created", owner: "finance" },
+      { key: "rate", title: "Rate and invoicing schedule approved", owner: "manager" },
+    ],
+  },
+  { key: "access", phase: "before-start", title: "Limited system access granted, with an end date", owner: "it", kind: "access", days: -1,
+    steps: [
+      { key: "approve", title: "Systems needed approved", owner: "manager" },
+      { key: "account", title: "Account created with the contract end date", owner: "it" },
+    ],
+  },
   { key: "kickoff", phase: "day-1", title: "Kickoff with the project owner", owner: "manager", kind: "check-in", days: 0 },
   { key: "scope", phase: "week-1", title: "Deliverables and invoicing schedule confirmed", owner: "manager", kind: "document", days: 5 },
   { key: "check-30", phase: "day-30", title: "30-day scope check", owner: "manager", kind: "check-in", days: 30 },
@@ -164,9 +182,21 @@ export function templateFor(workerType: WorkerType, state: WorkState): TaskTempl
   return TEMPLATES[workerType].flatMap((t) => [t, ...extra.filter((e) => e.after === t.key).map((e) => e.task)]);
 }
 
-export function tasksFromTemplate(workerType: WorkerType, startDate: string, hireId: string, state: WorkState): OnboardingTask[] {
+/** Who a step goes to by default: the hire's manager, the new hire, or the first team member in that group. */
+export type Assign = (owner: TaskOwner) => string | undefined;
+
+export function defaultAssign(members: TeamMember[], hire: { name: string; manager: string }): Assign {
+  return (owner) => {
+    if (owner === "manager") return hire.manager;
+    if (owner === "new-hire") return hire.name;
+    return members.find((m) => m.group === owner)?.name;
+  };
+}
+
+export function tasksFromTemplate(workerType: WorkerType, startDate: string, hireId: string, state: WorkState, assign: Assign = () => undefined): OnboardingTask[] {
   return templateFor(workerType, state).map((t) => ({
     id: `${hireId}-${t.key}`,
+    key: t.key,
     phase: t.phase,
     title: t.title,
     detail: t.detail,
@@ -176,6 +206,7 @@ export function tasksFromTemplate(workerType: WorkerType, startDate: string, hir
     dueDate: dueDateFor(t, startDate),
     ...(t.rule ? { rule: { state, key: t.rule } } : {}),
     ...(t.suggestedDate ? { suggestedDate: true } : {}),
+    ...(t.steps ? { steps: t.steps.map((s) => ({ id: `${hireId}-${t.key}-${s.key}`, title: s.title, owner: s.owner, assignee: assign(s.owner) })) } : {}),
   }));
 }
 
@@ -188,11 +219,44 @@ export interface NewHireInput {
   workState: WorkState;
   startDate: string;
   endDate?: string;
+  email?: string;
 }
 
-export function createHire(input: NewHireInput, id: string): Hire {
-  return { id, ...input, tasks: tasksFromTemplate(input.workerType, input.startDate, id, input.workState) };
+export function createHire(input: NewHireInput, id: string, members: TeamMember[] = []): Hire {
+  return { id, ...input, tasks: tasksFromTemplate(input.workerType, input.startDate, id, input.workState, defaultAssign(members, input)) };
 }
+
+// ---------------------------------------------------------------------------
+// Steps
+// ---------------------------------------------------------------------------
+
+/** A task with steps is done when every step is, on the day the last one was. */
+function settle(task: OnboardingTask): OnboardingTask {
+  if (!task.steps?.length) return task;
+  const done = task.steps.every((s) => s.doneAt);
+  return { ...task, doneAt: done ? task.steps.map((s) => s.doneAt!).sort().at(-1) : undefined };
+}
+
+export function toggleStep(task: OnboardingTask, stepId: string, today: string): OnboardingTask {
+  return settle({ ...task, steps: task.steps?.map((s) => (s.id !== stepId ? s : { ...s, doneAt: s.doneAt ? undefined : today })) });
+}
+
+export function assignStep(task: OnboardingTask, stepId: string, assignee: string): OnboardingTask {
+  return { ...task, steps: task.steps?.map((s) => (s.id !== stepId ? s : { ...s, assignee: assignee || undefined })) };
+}
+
+/** Mark every step done as of a date, for seeding finished tasks. */
+export function completeSteps(task: OnboardingTask, on: string, only?: Set<string>): OnboardingTask {
+  if (!task.steps?.length) return { ...task, doneAt: on };
+  return settle({ ...task, steps: task.steps.map((s) => (only && !only.has(s.id) ? s : { ...s, doneAt: on })) });
+}
+
+export function stepProgress(task: OnboardingTask): { done: number; total: number } {
+  const steps = task.steps ?? [];
+  return { done: steps.filter((s) => s.doneAt).length, total: steps.length };
+}
+
+export const stepById = (task: OnboardingTask, stepId: string): TaskStep | undefined => task.steps?.find((s) => s.id === stepId);
 
 // ---------------------------------------------------------------------------
 // Labels

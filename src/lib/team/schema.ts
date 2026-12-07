@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LINK_KINDS } from "@/lib/links";
 import { WORK_STATES } from "@/lib/team/state-rules";
 
 /**
@@ -13,8 +14,10 @@ import { WORK_STATES } from "@/lib/team/state-rules";
 /**
  * 2: candidates are records, and pipeline counts are worked out from them.
  * 3: requisitions and hires have a work state, and tasks name the state rule behind them.
+ * 4: tasks can have steps with named assignees, the team has members, hires have an
+ *    email for the welcome email, and candidates have profile links.
  */
-export const TEAM_SCHEMA_VERSION = 3;
+export const TEAM_SCHEMA_VERSION = 4;
 
 export const WORKER_TYPES = ["employee", "contractor"] as const;
 export const REQ_STATUSES = ["open", "on-hold", "filled"] as const;
@@ -26,6 +29,8 @@ export const CANDIDATE_SOURCES = ["Career Site", "LinkedIn", "Referral", "Job Bo
 export const ONBOARDING_PHASES = ["before-start", "day-1", "week-1", "day-30", "day-60", "day-90", "month-6"] as const;
 export const RULE_KEYS = ["new-hire-report", "contractor-report", "withholding", "at-hire", "training"] as const;
 export const TASK_OWNERS = ["hr", "manager", "it", "finance", "new-hire"] as const;
+/** Teams whose members can be assigned steps. Managers and new hires are named on the hire. */
+export const MEMBER_GROUPS = ["hr", "it", "finance"] as const;
 export const TASK_KINDS = ["document", "compliance", "equipment", "access", "training", "check-in"] as const;
 export const CADENCES = ["one-time", "monthly", "quarterly", "annual"] as const;
 
@@ -37,6 +42,7 @@ export type CandidateStage = (typeof CANDIDATE_STAGES)[number];
 export type CandidateSource = (typeof CANDIDATE_SOURCES)[number];
 export type OnboardingPhase = (typeof ONBOARDING_PHASES)[number];
 export type TaskOwner = (typeof TASK_OWNERS)[number];
+export type MemberGroup = (typeof MEMBER_GROUPS)[number];
 export type TaskKind = (typeof TASK_KINDS)[number];
 export type Cadence = (typeof CADENCES)[number];
 
@@ -76,11 +82,36 @@ export const candidateSchema = z.object({
   stageChangedAt: date,
   /** Set when hired, linking to the onboarding record. */
   hireId: z.string().optional(),
+  /** LinkedIn, GitHub, a portfolio or another site. Only http and https addresses are saved. */
+  links: z.partialRecord(z.enum(LINK_KINDS), z.string()).optional(),
 });
 export type Candidate = z.infer<typeof candidateSchema>;
 
+export const teamMemberSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  group: z.enum(MEMBER_GROUPS),
+});
+export type TeamMember = z.infer<typeof teamMemberSchema>;
+
+/**
+ * One part of a task that several people share, like the payroll record in
+ * "Accounts created". The task is done when every step is done.
+ */
+export const taskStepSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  owner: z.enum(TASK_OWNERS),
+  /** The person responsible, by name. */
+  assignee: z.string().optional(),
+  doneAt: date.optional(),
+});
+export type TaskStep = z.infer<typeof taskStepSchema>;
+
 export const onboardingTaskSchema = z.object({
   id: z.string().min(1),
+  /** The template task this came from, like "welcome". */
+  key: z.string().optional(),
   phase: z.enum(ONBOARDING_PHASES),
   title: z.string().min(1),
   detail: z.string().optional(),
@@ -94,6 +125,8 @@ export const onboardingTaskSchema = z.object({
   rule: z.object({ state: z.enum(WORK_STATES), key: z.enum(RULE_KEYS) }).optional(),
   /** The due date is the demo's suggestion, because the state sets no fixed deadline. */
   suggestedDate: z.boolean().optional(),
+  /** When set, the task is done once every step is done. */
+  steps: z.array(taskStepSchema).optional(),
 });
 export type OnboardingTask = z.infer<typeof onboardingTaskSchema>;
 
@@ -103,6 +136,8 @@ export const hireSchema = z.object({
   role: z.string().min(1),
   department: z.string().min(1),
   manager: z.string().min(1),
+  /** Personal email before the first day, for the welcome email. */
+  email: z.string().optional(),
   workerType: z.enum(WORKER_TYPES),
   workState: z.enum(WORK_STATES),
   startDate: date,
@@ -135,6 +170,8 @@ export type MonthlyStat = z.infer<typeof monthlyStatSchema>;
 export const teamDocSchema = z.object({
   schemaVersion: z.literal(TEAM_SCHEMA_VERSION),
   company: z.string().min(1),
+  /** HR, IT and Finance people who can be assigned steps. */
+  members: z.array(teamMemberSchema),
   requisitions: z.array(requisitionSchema),
   candidates: z.array(candidateSchema),
   hires: z.array(hireSchema),

@@ -205,6 +205,79 @@ test("metrics switch between cards and graphs, with every number in a table view
   await expect(metrics.getByRole("img", { name: /^Open positions/ })).toHaveCount(0);
 });
 
+test("a shared task is split into steps with named people, and is done when every step is", async ({ page }) => {
+  await page.goto("/team/onboarding/#hire-hire-marco");
+  const task = page.locator("#hire-hire-marco li", { hasText: "Accounts created (email, HR system, payroll)" }).first();
+  await expect(task).toContainText("1 of 3 steps done");
+  await expect(task).toContainText("Shared by IT, HR, Finance");
+
+  const it = task.getByLabel("Assigned To: Email and calendar account");
+  await expect(it).toHaveValue("Sam Reyes");
+  await it.selectOption("Noor Haddad");
+  await expect(liveRegion(page)).toHaveText("Email and calendar account assigned to Noor Haddad");
+
+  await task.getByRole("checkbox", { name: /HR system profile/ }).check();
+  await expect(liveRegion(page)).toHaveText("HR system profile: done. 1 step left");
+  await task.getByRole("checkbox", { name: /Payroll record and pay schedule/ }).check();
+  await expect(liveRegion(page)).toHaveText("Payroll record and pay schedule: done. Accounts created (email, HR system, payroll): all steps done");
+  await expect(task).toContainText("3 of 3 steps done");
+
+  // The assignment and progress are kept for the tab.
+  await page.reload();
+  await expect(page.locator("#hire-hire-marco li", { hasText: "Accounts created" }).first().getByLabel("Assigned To: Email and calendar account")).toHaveValue("Noor Haddad");
+});
+
+test("the welcome email is drafted from the hire's record, copied or opened in an email app, then marked sent", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/team/onboarding/#hire-hire-marco");
+  await page.getByRole("button", { name: "Draft Welcome Email for Marco Ellison" }).click();
+  const dialog = page.getByRole("dialog", { name: "Welcome email for Marco Ellison" });
+  await expect(dialog.getByLabel("To")).toHaveValue("marco.ellison@example.com");
+  await expect(dialog.getByLabel("Subject")).toHaveValue(/^Welcome to Northbeam Health, Marco: your first day on /);
+  await expect(dialog.getByLabel("Message")).toHaveValue(/You choose which documents to bring/);
+  await expect(dialog).toContainText("Keep sensitive details out of email");
+
+  await dialog.getByLabel("Message").fill("Hi Marco,\n\nSee you Thursday.");
+  await expect(dialog.getByRole("link", { name: "Open in Email" })).toHaveAttribute("href", /^mailto:marco\.ellison@example\.com\?subject=Welcome.*&body=Hi%20Marco%2C%0D%0A%0D%0ASee%20you%20Thursday\.$/);
+  await dialog.getByRole("button", { name: "Copy Email" }).click();
+  await expect(liveRegion(page)).toHaveText("Email copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^Subject: Welcome to Northbeam Health, Marco[^\n]*\n\nHi Marco,/);
+
+  await dialog.getByRole("button", { name: "Mark as Sent" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(liveRegion(page)).toHaveText("Welcome email marked as sent");
+  await expect(page.getByRole("checkbox", { name: /Welcome email with first-day details sent/ }).first()).toBeChecked();
+  await expect(page.getByRole("button", { name: "Draft Welcome Email for Marco Ellison" })).toHaveCount(0);
+});
+
+test("candidates have profile links that open in a new tab, and only web addresses are saved", async ({ page }) => {
+  await page.goto("/team/requisition/?id=req-csr");
+  const firstLinked = page.locator('ul[aria-label^="Links for"]').first();
+  await expect(firstLinked.getByRole("link", { name: /^LinkedIn/ })).toHaveAttribute("target", "_blank");
+
+  const card = page.locator("li", { has: page.getByRole("button", { name: /^Edit links for / }) }).first();
+  const name = (await card.getByRole("heading").textContent())!.trim();
+  await card.getByRole("button", { name: `Edit links for ${name}` }).click();
+  const dialog = page.getByRole("dialog", { name: `Links for ${name}` });
+  await dialog.getByLabel("GitHub").fill("javascript:alert(1)");
+  await dialog.getByRole("button", { name: "Save Links" }).click();
+  await expect(dialog.getByText("Enter a web address, like github.com/name.")).toBeVisible();
+  await expect(dialog.getByLabel("GitHub")).toBeFocused();
+  await dialog.getByLabel("GitHub").fill("github.com/fictional-person");
+  await dialog.getByRole("button", { name: "Save Links" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(liveRegion(page)).toHaveText(`Links saved for ${name}`);
+  await expect(page.getByRole("list", { name: `Links for ${name}` }).getByRole("link", { name: /^GitHub/ })).toHaveAttribute("href", "https://github.com/fictional-person");
+  await expect(page.getByRole("button", { name: `Edit links for ${name}` })).toBeFocused();
+});
+
+test("the dashboard explains how sensitive data is handled", async ({ page }) => {
+  await page.goto("/team/");
+  const section = page.getByRole("region", { name: "How this demo handles sensitive data" });
+  await expect(section).toContainText("No sensitive fields.");
+  await expect(section).toContainText("Roles are a preview.");
+});
+
 test.describe("roles", () => {
   const roleBar = (page: import("@playwright/test").Page) => page.getByRole("region", { name: /^Viewing as/ });
 
@@ -265,7 +338,12 @@ test.describe("roles", () => {
     await page.goto("/team/onboarding/");
     await expect(page.locator("#why")).toHaveCount(0);
     await page.getByRole("button", { name: "Show Checklist" }).first().click();
-    await expect(page.locator("li[id^=hire-] input[type=checkbox]:disabled")).toHaveCount(0);
+    // IT checks off all its own tasks. In shared tasks it sees the other teams' steps, view only.
+    const disabled = page.locator("li[id^=hire-] input[type=checkbox]:disabled");
+    const disabledSteps = page.locator('ul[aria-label^="Steps for"] input[type=checkbox]:disabled');
+    await expect(disabledSteps.first()).toBeVisible();
+    expect(await disabled.count()).toBe(await disabledSteps.count());
+    await expect(page.getByLabel(/^Assigned To/)).toHaveCount(0);
 
     // The choice is kept for the tab.
     await page.reload();

@@ -446,6 +446,35 @@ export function TeamDashboardView() {
           </ul>
         </SectionCard>
       ) : null}
+
+      <SectionCard
+        id="data-handling"
+        title="How this demo handles sensitive data"
+        description="New hire records hold identity, tax and pay details, so the design keeps them out of places they don't belong."
+      >
+        <ul className="grid list-disc gap-2 pl-5">
+          <li>
+            <span className="font-medium">Fictional people only.</span> Every name and email is invented, on reserved example domains. Don&apos;t enter real
+            people&apos;s details.
+          </li>
+          <li>
+            <span className="font-medium">No sensitive fields.</span> There&apos;s nowhere to enter Social Security numbers, bank details, birth dates or
+            identity documents. Those belong in the HR and payroll systems, which encrypt them and control who can see them.
+          </li>
+          <li>
+            <span className="font-medium">Stays in this tab.</span> The data lives in this browser tab and is gone when you close it. Nothing is sent to a
+            server.
+          </li>
+          <li>
+            <span className="font-medium">Roles are a preview.</span> Switching roles changes what you see, but only in this browser. A real system decides
+            the role at sign-in, enforces it on the server and keeps an audit log of who viewed or changed each record.
+          </li>
+          <li>
+            <span className="font-medium">Email and links.</span> The welcome email asks for nothing sensitive and opens in your own email app, where you
+            review it before sending. Profile links are saved only if they&apos;re web addresses, so a link can&apos;t run code.
+          </li>
+        </ul>
+      </SectionCard>
     </div>
   );
 }

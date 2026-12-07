@@ -2,11 +2,14 @@
 
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
-import { ChevronDown, UserPlus } from "lucide-react";
+import { ChevronDown, ListChecks, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, NativeSelect, TextInput } from "@/components/c3/field";
 import { CompliancePill, DuePill, formatDay, formatLongDay, RuleNote, SectionCard, WorkerPill, WorkStateField } from "@/components/team/parts";
+import { TaskSteps } from "@/components/team/task-steps";
+import { WelcomeEmailButton } from "@/components/team/welcome-email-dialog";
+import { isEmail } from "@/lib/team/welcome-email";
 import { useC3 } from "@/lib/store/context";
 import { hireProgress, taskStatus } from "@/lib/team/derive";
 import { addDays, OWNER_LABELS, PHASE_LABELS, templateFor } from "@/lib/team/onboarding";
@@ -204,28 +207,40 @@ function HireCard({ hire, defaultOpen }: { hire: Hire; defaultOpen: boolean }) {
                   {tasks.map((t) => {
                     const status = taskStatus(t, today);
                     const mine = canCheckTask(viewer, t);
+                    const stepped = !!t.steps?.length;
+                    const text = (
+                      <span className="grid gap-0.5">
+                        <span className={cn("font-medium", t.doneAt && "text-muted-foreground line-through")}>{t.title}</span>
+                        {t.detail ? <span className="text-sm text-muted-foreground">{t.detail}</span> : null}
+                        <span className="text-sm text-muted-foreground">
+                          {stepped ? "Shared by " + [...new Set(t.steps!.map((s) => OWNER_LABELS[s.owner]))].join(", ") : OWNER_LABELS[t.owner] + (mine ? "" : " (View Only)")} · Due{" "}
+                          {formatDay(t.dueDate)}
+                        </span>
+                      </span>
+                    );
                     return (
                       <li key={t.id} className={cn("grid gap-2 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start", t.doneAt && "bg-surface")}>
-                        <label className={cn("flex min-h-11 items-start gap-3", mine ? "cursor-pointer" : "cursor-not-allowed")}>
-                          <input
-                            type="checkbox"
-                            className="mt-1 size-5 shrink-0 accent-[var(--insight)]"
-                            checked={!!t.doneAt}
-                            disabled={!mine}
-                            onChange={() => {
-                              const r = toggleTask(hire.id, t.id);
-                              if (r) announce(r.done ? `${r.title}: done` : `${r.title}: not done`);
-                            }}
-                          />
-                          <span className="grid gap-0.5">
-                            <span className={cn("font-medium", t.doneAt && "text-muted-foreground line-through")}>{t.title}</span>
-                            {t.detail ? <span className="text-sm text-muted-foreground">{t.detail}</span> : null}
-                            <span className="text-sm text-muted-foreground">
-                              {OWNER_LABELS[t.owner]}
-                              {mine ? "" : " (View Only)"} · Due {formatDay(t.dueDate)}
-                            </span>
-                          </span>
-                        </label>
+                        {stepped ? (
+                          // Checked off step by step below, so the task itself has no checkbox.
+                          <div className="flex min-h-11 items-start gap-3">
+                            <ListChecks aria-hidden="true" className="mt-1 size-5 shrink-0 text-muted-foreground" />
+                            {text}
+                          </div>
+                        ) : (
+                          <label className={cn("flex min-h-11 items-start gap-3", mine ? "cursor-pointer" : "cursor-not-allowed")}>
+                            <input
+                              type="checkbox"
+                              className="mt-1 size-5 shrink-0 accent-[var(--insight)]"
+                              checked={!!t.doneAt}
+                              disabled={!mine}
+                              onChange={() => {
+                                const r = toggleTask(hire.id, t.id);
+                                if (r) announce(r.done ? `${r.title}: done` : `${r.title}: not done`);
+                              }}
+                            />
+                            {text}
+                          </label>
+                        )}
                         <div className="flex flex-wrap gap-2 pl-8 sm:justify-end sm:pl-0">
                           {status === "later" ? null : <DuePill status={status} dueDate={t.dueDate} today={today} />}
                           {t.compliance ? <CompliancePill /> : null}
@@ -234,6 +249,16 @@ function HireCard({ hire, defaultOpen }: { hire: Hire; defaultOpen: boolean }) {
                           // Outside the label, so the source link isn't part of the checkbox's click target.
                           <div className="pl-8 sm:col-span-2">
                             <RuleNote task={t} />
+                          </div>
+                        ) : null}
+                        {stepped ? (
+                          <div className="pl-8 sm:col-span-2">
+                            <TaskSteps hire={hire} task={t} />
+                          </div>
+                        ) : null}
+                        {t.key === "welcome" && !t.doneAt ? (
+                          <div className="pl-8 sm:col-span-2">
+                            <WelcomeEmailButton hire={hire} task={t} />
                           </div>
                         ) : null}
                       </li>
@@ -259,7 +284,7 @@ function earliestOverdue(hire: Hire, today: string): string {
 function NewHireForm({ onDone }: { onDone: (id: string | null) => void }) {
   const { addHire, today } = useTeam();
   const { announce } = useC3();
-  const [values, setValues] = useState({ name: "", role: "", department: "", manager: "", workerType: "employee" as WorkerType, workState: "OH" as WorkState, startDate: addDays(today, 14), endDate: "" });
+  const [values, setValues] = useState({ name: "", role: "", department: "", manager: "", email: "", workerType: "employee" as WorkerType, workState: "OH" as WorkState, startDate: addDays(today, 14), endDate: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (patch: Partial<typeof values>) => setValues((v) => ({ ...v, ...patch }));
 
@@ -270,6 +295,7 @@ function NewHireForm({ onDone }: { onDone: (id: string | null) => void }) {
     if (!values.role.trim()) next.role = "Enter the role.";
     if (!values.department.trim()) next.department = "Enter the department.";
     if (!values.manager.trim()) next.manager = "Enter the manager's name.";
+    if (values.email.trim() && !isEmail(values.email)) next.email = "Enter an email address, like name@example.com, or leave it empty.";
     if (!values.startDate) next.startDate = "Choose a start date.";
     if (values.workerType === "contractor" && values.endDate && values.endDate <= values.startDate) next.endDate = "The contract should end after it starts.";
     setErrors(next);
@@ -284,6 +310,7 @@ function NewHireForm({ onDone }: { onDone: (id: string | null) => void }) {
       role: values.role.trim(),
       department: values.department.trim(),
       manager: values.manager.trim(),
+      email: values.email.trim() || undefined,
       workerType: values.workerType,
       startDate: values.startDate,
       workState: values.workState,
@@ -308,6 +335,9 @@ function NewHireForm({ onDone }: { onDone: (id: string | null) => void }) {
           </Field>
           <Field label="Manager" required error={errors.manager}>
             {(p) => <TextInput {...p} name="manager" value={values.manager} onChange={(e) => set({ manager: e.target.value })} />}
+          </Field>
+          <Field label="Personal Email" hint="For the welcome email. Use a made-up address in this demo." error={errors.email}>
+            {(p) => <TextInput {...p} name="email" type="email" autoComplete="off" value={values.email} onChange={(e) => set({ email: e.target.value })} />}
           </Field>
           <Field label="Worker Type" hint={`${templateFor(values.workerType, values.workState).length} checklist tasks`}>
             {(p) => (

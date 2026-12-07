@@ -340,6 +340,11 @@ export class Repository {
     return contact;
   }
 
+  updateContact(id: string, patch: Partial<Omit<Contact, Timestamps>>): void {
+    const doc = this.doc;
+    this.commit({ ...doc, contacts: doc.contacts.map((c) => (c.id === id ? { ...c, ...patch, id, updatedAt: nowIso() } : c)) });
+  }
+
   linkContact(opportunityId: string, contactId: string): void {
     this.patchOpportunity(opportunityId, (o) =>
       o.contactIds.includes(contactId) ? o : { ...o, contactIds: [...o.contactIds, contactId] },

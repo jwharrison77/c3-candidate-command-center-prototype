@@ -141,7 +141,7 @@ ${tracked}
 - round status: ${list(ROUND_STATUSES)}
 
 ## Format
-Required: schemaVersion, kind, and for each opportunity company, roleTitle and stageId. Everything else is optional. Other optional opportunity fields: atsName, jobUrl, onHoldResumeDate. Optional contact field: linkedinUrl. Optional interview fields: prepNotes, outcome. Use no fields beyond these.
+Required: schemaVersion, kind, and for each opportunity company, roleTitle and stageId. Everything else is optional. Other optional opportunity fields: atsName, jobUrl, onHoldResumeDate. Optional contact fields: linkedinUrl, and links (an object with any of github, portfolio, other). Optional interview fields: prepNotes, outcome. Use no fields beyond these.
 
 Example (fictional):
 \`\`\`json

@@ -13,6 +13,7 @@ import {
   WORK_MODES,
   compPackageSchema,
   isoDate,
+  profileLinksSchema,
   validateDocument,
   type C3Document,
   type C3Event,
@@ -56,6 +57,7 @@ const contactInput = z.object({
   type: z.enum(CONTACT_TYPES),
   email: z.string().optional(),
   linkedinUrl: z.string().optional(),
+  links: profileLinksSchema.optional(),
 });
 
 const resumeInput = z.object({

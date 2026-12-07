@@ -1,7 +1,8 @@
 import { openings } from "@/lib/team/derive";
+import type { ProfileLinks } from "@/lib/links";
 import { createHire } from "@/lib/team/onboarding";
 import type { WorkState } from "@/lib/team/state-rules";
-import type { Candidate, CandidateSource, CandidateStage, Hire, Priority, ReqStatus, Requisition, TeamDoc, WorkerType } from "@/lib/team/schema";
+import type { Candidate, CandidateSource, CandidateStage, Hire, OnboardingTask, Priority, ReqStatus, Requisition, TeamDoc, WorkerType } from "@/lib/team/schema";
 
 /**
  * Requisition and candidate changes, as pure functions of the document. The
@@ -85,10 +86,12 @@ export function addOpening(doc: TeamDoc, reqId: string): TeamDoc {
   };
 }
 
-export function addCandidate(doc: TeamDoc, input: { requisitionId: string; name: string; source: CandidateSource }, id: string, today: string): TeamDoc {
+export function addCandidate(doc: TeamDoc, input: { requisitionId: string; name: string; source: CandidateSource; links?: ProfileLinks }, id: string, today: string): TeamDoc {
+  const { links, ...rest } = input;
   const c: Candidate = {
     id,
-    ...input,
+    ...rest,
+    ...(links && Object.values(links).some(Boolean) ? { links } : {}),
     stage: "applied",
     appliedAt: today,
     stageChangedAt: today,
@@ -96,10 +99,23 @@ export function addCandidate(doc: TeamDoc, input: { requisitionId: string; name:
   return { ...doc, candidates: [...doc.candidates, c] };
 }
 
+/** Replace a candidate's profile links. Pass links already checked with validateLinks. */
+export function setCandidateLinks(doc: TeamDoc, candidateId: string, links: ProfileLinks): TeamDoc {
+  const empty = !Object.values(links).some(Boolean);
+  return { ...doc, candidates: doc.candidates.map((c) => (c.id !== candidateId ? c : { ...c, links: empty ? undefined : links })) };
+}
+
+/** Change one onboarding task by id. */
+export function updateTask(doc: TeamDoc, hireId: string, taskId: string, change: (t: OnboardingTask) => OnboardingTask): TeamDoc {
+  return { ...doc, hires: doc.hires.map((h) => (h.id !== hireId ? h : { ...h, tasks: h.tasks.map((t) => (t.id !== taskId ? t : change(t))) })) };
+}
+
 export interface HireDetails {
   startDate: string;
   /** Contract end, for contractors. */
   endDate?: string;
+  /** Personal email, for the welcome email. */
+  email?: string;
 }
 
 export type MoveResult = { ok: true; doc: TeamDoc; hire?: Hire } | { ok: false; error: string };
@@ -151,8 +167,10 @@ export function moveCandidate(doc: TeamDoc, candidateId: string, to: CandidateSt
           workState: r.workState,
           startDate: details.startDate,
           endDate: r.workerType === "contractor" ? details.endDate : undefined,
+          email: details.email || undefined,
         },
         hireId,
+        doc.members,
       ),
       requisitionId: r.id,
     };

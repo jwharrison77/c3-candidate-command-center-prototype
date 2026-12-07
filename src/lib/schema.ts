@@ -1,4 +1,8 @@
 import { z } from "zod";
+import { LINK_KINDS } from "@/lib/links";
+
+/** LinkedIn, GitHub, portfolio and other links. Only http and https addresses are shown as links. */
+export const profileLinksSchema = z.partialRecord(z.enum(LINK_KINDS), z.string());
 
 /**
  * C³ data model. One versioned document holds everything; it is validated
@@ -211,6 +215,8 @@ export const workspaceSchema = z.object({
     defaultRounds: z.array(z.string().trim().min(1)).default(DEFAULT_ROUND_NAMES),
     /** Compare Pay baseline and assumptions. */
     pay: payProfileSchema.optional(),
+    /** The person's own profile links, ready to copy into applications. */
+    profileLinks: profileLinksSchema.optional(),
   }),
 });
 export type Workspace = z.infer<typeof workspaceSchema>;
@@ -280,6 +286,8 @@ export const contactSchema = z.object({
   type: z.enum(CONTACT_TYPES),
   email: z.string().optional(),
   linkedinUrl: z.string().optional(),
+  /** GitHub, portfolio and other links. LinkedIn stays in linkedinUrl. */
+  links: profileLinksSchema.optional(),
 });
 export type Contact = z.infer<typeof contactSchema>;
 

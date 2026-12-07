@@ -1,4 +1,4 @@
-import { addDays, createHire, toDateString } from "@/lib/team/onboarding";
+import { addDays, completeSteps, createHire, toDateString } from "@/lib/team/onboarding";
 import {
   CANDIDATE_SOURCES,
   TEAM_SCHEMA_VERSION,
@@ -9,6 +9,7 @@ import {
   type MonthlyStat,
   type Requisition,
   type TeamDoc,
+  type TeamMember,
 } from "@/lib/team/schema";
 
 /**
@@ -18,6 +19,18 @@ import {
  */
 
 const COMPANY = "Northbeam Health (fictional)";
+
+/** HR, IT and Finance people who pick up onboarding steps. The first in each group gets new steps by default. */
+const MEMBERS: TeamMember[] = [
+  { id: "m-teresa", name: "Teresa Quintero", group: "hr" },
+  { id: "m-malik", name: "Malik Odum", group: "hr" },
+  { id: "m-sam", name: "Sam Reyes", group: "it" },
+  { id: "m-noor", name: "Noor Haddad", group: "it" },
+  { id: "m-elliot", name: "Elliot Brandt", group: "finance" },
+];
+
+/** A fictional personal email on the reserved example.com domain. */
+const emailFor = (name: string) => `${name.toLowerCase().replace(/[^a-z]+/g, ".")}@example.com`;
 
 function req(
   today: string,
@@ -33,7 +46,7 @@ function req(
  */
 function hire(
   today: string,
-  h: { id: string; name: string; role: string; department: string; manager: string; workState: Hire["workState"]; workerType: Hire["workerType"]; startInDays: number; contractMonths?: number; requisitionId?: string; open?: string[] },
+  h: { id: string; name: string; role: string; department: string; manager: string; workState: Hire["workState"]; workerType: Hire["workerType"]; startInDays: number; contractMonths?: number; requisitionId?: string; open?: string[]; stepsDone?: string[] },
 ): Hire {
   const startDate = addDays(today, h.startInDays);
   const base = createHire(
@@ -46,14 +59,20 @@ function hire(
       workState: h.workState,
       startDate,
       endDate: h.contractMonths ? addDays(startDate, h.contractMonths * 30) : undefined,
+      email: emailFor(h.name),
     },
     h.id,
+    MEMBERS,
   );
   const open = new Set((h.open ?? []).map((k) => `${h.id}-${k}`));
+  // Steps finished early on tasks that aren't due yet, keyed like "accounts-email".
+  const early = new Set((h.stepsDone ?? []).map((k) => `${h.id}-${k}`));
   return {
     ...base,
     requisitionId: h.requisitionId,
-    tasks: base.tasks.map((t) => (t.dueDate < today && !open.has(t.id) ? { ...t, doneAt: t.dueDate } : t)),
+    tasks: base.tasks.map((t) =>
+      t.dueDate < today && !open.has(t.id) ? completeSteps(t, t.dueDate) : t.steps?.some((s) => early.has(s.id)) ? completeSteps(t, addDays(today, -1), early) : t,
+    ),
   };
 }
 
@@ -82,15 +101,17 @@ function candidates(today: string, hires: Hire[]): Candidate[] {
     for (const [stage, count] of Object.entries(counts) as [CandidateStage, number][]) {
       for (let i = 0; i < count; i++, n++) {
         const inStage = ((n * 5 + r * 3) % 13) + 1;
+        const name = `${FIRST[n % FIRST.length]} ${LAST[(n * 7 + r) % LAST.length]}`;
         const stageChangedAt = addDays(today, -inStage);
         out.push({
           id: `cand-${n + 1}`,
           requisitionId,
-          name: `${FIRST[n % FIRST.length]} ${LAST[(n * 7 + r) % LAST.length]}`,
+          name,
           source: CANDIDATE_SOURCES[(n + r) % CANDIDATE_SOURCES.length],
           stage,
           appliedAt: addDays(stageChangedAt, -(stageIndex[stage] * 6 + 2)),
           stageChangedAt,
+          ...linksFor(n, name),
         });
       }
     }
@@ -110,6 +131,19 @@ function candidates(today: string, hires: Hire[]): Candidate[] {
     });
   }
   return out;
+}
+
+/** Some candidates share profile links, on reserved example domains so none point at a real person. */
+function linksFor(n: number, name: string): Pick<Candidate, "links"> {
+  if (n % 3 === 2) return {};
+  const handle = name.toLowerCase().replace(/[^a-z]+/g, "-");
+  return {
+    links: {
+      linkedin: `https://www.linkedin.example/in/${handle}`,
+      ...(n % 4 === 0 ? { github: `https://github.example/${handle}` } : {}),
+      ...(n % 5 === 1 ? { portfolio: `https://${handle}.example.com/` } : {}),
+    },
+  };
 }
 
 function history(now: Date): MonthlyStat[] {
@@ -149,7 +183,7 @@ export function buildTeamSeed(now: Date = new Date()): TeamDoc {
     // Started 2 days ago: I-9 Section 2 due tomorrow or so.
     hire(today, { id: "hire-sana", name: "Sana Whitfield", role: "Benefits Coordinator", department: "People Operations", manager: "Dana Whitlock", workState: "OH", workerType: "employee", startInDays: -2, requisitionId: "req-benefits", open: ["handbook"] }),
     // Starts in 4 days: pre-boarding in progress.
-    hire(today, { id: "hire-marco", name: "Marco Ellison", role: "Charge Nurse, Infusion Center", department: "Clinical Operations", manager: "Renata Okafor", workState: "OH", workerType: "employee", startInDays: 4, requisitionId: "req-rn-lead", open: ["equipment"] }),
+    hire(today, { id: "hire-marco", name: "Marco Ellison", role: "Charge Nurse, Infusion Center", department: "Clinical Operations", manager: "Renata Okafor", workState: "OH", workerType: "employee", startInDays: 4, requisitionId: "req-rn-lead", open: ["equipment"], stepsDone: ["accounts-email"] }),
     // Day 24: benefits enrollment window closing soon.
     hire(today, { id: "hire-ruth", name: "Ruth Abernathy", role: "Patient Support Representative", department: "Patient Services", manager: "Lena Fairbanks", workState: "OH", workerType: "employee", startInDays: -24, requisitionId: "req-csr" }),
     // Contractor started 9 days ago without a W-9 on file.
@@ -168,5 +202,5 @@ export function buildTeamSeed(now: Date = new Date()): TeamDoc {
     { id: "eeo1", title: "EEO-1 Component 1 report", detail: "Required for private employers with 100 or more employees. The filing window opens each spring", cadence: "annual", owner: "hr", dueDate: nextDate(today, 6, 1) },
   ];
 
-  return { schemaVersion: TEAM_SCHEMA_VERSION, company: COMPANY, requisitions, candidates: candidates(today, hires), hires, compliance, history: history(now) };
+  return { schemaVersion: TEAM_SCHEMA_VERSION, company: COMPANY, members: MEMBERS, requisitions, candidates: candidates(today, hires), hires, compliance, history: history(now) };
 }
