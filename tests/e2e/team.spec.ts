@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { liveRegion, readStoredDoc, seedDoc, seedLocal } from "./helpers";
 
+const roleBar = (page: import("@playwright/test").Page) => page.getByRole("region", { name: /^Viewing as/ });
+
 test("the dashboard shows what needs attention, metrics, needs, trends and compliance", async ({ page }) => {
   await page.goto("/team/");
   await expect(page.getByRole("heading", { level: 1, name: "Hiring dashboard" })).toBeVisible();
@@ -221,10 +223,37 @@ test("a shared task is split into steps with named people, and is done when ever
   await task.getByRole("checkbox", { name: /Payroll record and pay schedule/ }).check();
   await expect(liveRegion(page)).toHaveText("Payroll record and pay schedule: done. Accounts created (email, HR system, payroll): all steps done");
   await expect(task).toContainText("3 of 3 steps done");
+  // Each step and the task record who finished it, with the date and time. HR Admin acts as Teresa Quintero in the demo.
+  await expect(task.locator("li", { hasText: "Payroll record and pay schedule" })).toContainText(/Completed by Teresa Quintero \(HR\) on \w{3} \d{1,2}, \d{4} at \d{1,2}:\d{2} [AP]M/);
+  await expect(task.getByText(/^Completed by Teresa Quintero \(HR\)/)).toHaveCount(3);
 
   // The assignment and progress are kept for the tab.
   await page.reload();
   await expect(page.locator("#hire-hire-marco li", { hasText: "Accounts created" }).first().getByLabel("Assigned To: Email and calendar account")).toHaveValue("Noor Haddad");
+});
+
+test("single tasks are assignable to anyone, shown with their department, and record who completed them", async ({ page }) => {
+  await page.goto("/team/onboarding/#hire-hire-marco");
+  const task = page.locator("#hire-hire-marco li", { hasText: "Laptop and equipment shipped" }).first();
+  const select = task.getByLabel("Assigned To: Laptop and equipment shipped");
+  await expect(select.locator("option:checked")).toHaveText("Sam Reyes (IT)");
+  // Departments group the list, with the task's own team first.
+  await expect(select.locator("optgroup")).toHaveCount(6);
+  await expect(select.locator("optgroup").first()).toHaveAttribute("label", "IT");
+  await select.selectOption("Noor Haddad");
+  await expect(liveRegion(page)).toHaveText("Laptop and equipment shipped assigned to Noor Haddad");
+
+  // IT sees the assignment as text and checks the task off as itself.
+  await roleBar(page).getByLabel("Role").selectOption("it");
+  const itTask = page.locator("#hire-hire-marco li", { hasText: "Laptop and equipment shipped" }).first();
+  await expect(itTask).toContainText("Assigned to Noor Haddad (IT)");
+  await expect(itTask.getByLabel(/^Assigned To/)).toHaveCount(0);
+  await itTask.getByRole("checkbox", { name: /Laptop and equipment shipped/ }).check();
+  await expect(itTask).toContainText(/Completed by Sam Reyes \(IT\) on \w{3} \d{1,2}, \d{4} at/);
+
+  // Reopening clears the record.
+  await itTask.getByRole("checkbox", { name: /Laptop and equipment shipped/ }).uncheck();
+  await expect(itTask).not.toContainText("Completed by");
 });
 
 test("the welcome email is drafted from the hire's record, copied or opened in an email app, then marked sent", async ({ page, context }) => {
@@ -279,7 +308,6 @@ test("the dashboard explains how sensitive data is handled", async ({ page }) =>
 });
 
 test.describe("roles", () => {
-  const roleBar = (page: import("@playwright/test").Page) => page.getByRole("region", { name: /^Viewing as/ });
 
   test("a recruiter sees only their requisitions and pipelines", async ({ page }) => {
     await page.goto("/team/");

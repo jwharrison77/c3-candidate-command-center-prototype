@@ -197,6 +197,7 @@ export function tasksFromTemplate(workerType: WorkerType, startDate: string, hir
   return templateFor(workerType, state).map((t) => ({
     id: `${hireId}-${t.key}`,
     key: t.key,
+    ...(t.steps ? {} : { assignee: assign(t.owner) }),
     phase: t.phase,
     title: t.title,
     detail: t.detail,
@@ -230,25 +231,59 @@ export function createHire(input: NewHireInput, id: string, members: TeamMember[
 // Steps
 // ---------------------------------------------------------------------------
 
-/** A task with steps is done when every step is, on the day the last one was. */
-function settle(task: OnboardingTask): OnboardingTask {
-  if (!task.steps?.length) return task;
-  const done = task.steps.every((s) => s.doneAt);
-  return { ...task, doneAt: done ? task.steps.map((s) => s.doneAt!).sort().at(-1) : undefined };
+/** Who did it and when. `at` is an ISO date and time; `on` is the local calendar date. */
+export interface Completion {
+  by: string;
+  at: string;
+  on: string;
 }
 
-export function toggleStep(task: OnboardingTask, stepId: string, today: string): OnboardingTask {
-  return settle({ ...task, steps: task.steps?.map((s) => (s.id !== stepId ? s : { ...s, doneAt: s.doneAt ? undefined : today })) });
+const done = (c: Completion) => ({ doneAt: c.on, completedBy: c.by, completedAt: c.at });
+const reopened = { doneAt: undefined, completedBy: undefined, completedAt: undefined };
+
+/**
+ * A task with steps is done when every step is. Its completion record is the
+ * last step's: the person who finished the handoff, and when.
+ */
+function settle(task: OnboardingTask): OnboardingTask {
+  if (!task.steps?.length) return task;
+  if (!task.steps.every((s) => s.doneAt)) return { ...task, ...reopened };
+  const last = [...task.steps].sort((a, b) => (a.completedAt ?? a.doneAt!).localeCompare(b.completedAt ?? b.doneAt!)).at(-1)!;
+  return { ...task, doneAt: last.doneAt, completedBy: last.completedBy, completedAt: last.completedAt };
+}
+
+/** Check a task without steps off or on. */
+export function toggleTaskDone(task: OnboardingTask, c: Completion): OnboardingTask {
+  return { ...task, ...(task.doneAt ? reopened : done(c)) };
+}
+
+export function toggleStep(task: OnboardingTask, stepId: string, c: Completion): OnboardingTask {
+  return settle({ ...task, steps: task.steps?.map((s) => (s.id !== stepId ? s : { ...s, ...(s.doneAt ? reopened : done(c)) })) });
+}
+
+export function assignTask(task: OnboardingTask, assignee: string): OnboardingTask {
+  return { ...task, assignee: assignee || undefined };
 }
 
 export function assignStep(task: OnboardingTask, stepId: string, assignee: string): OnboardingTask {
   return { ...task, steps: task.steps?.map((s) => (s.id !== stepId ? s : { ...s, assignee: assignee || undefined })) };
 }
 
-/** Mark every step done as of a date, for seeding finished tasks. */
+/** 10 am local on a date, as an ISO time, for seeded completions. */
+export const seedTime = (on: string) => {
+  const d = fromDateString(on);
+  d.setHours(10);
+  return d.toISOString();
+};
+
+/**
+ * Mark a task done as of a date, for seeding finished work. Each part is
+ * credited to the person assigned to it. Pass `only` to finish just some steps.
+ */
 export function completeSteps(task: OnboardingTask, on: string, only?: Set<string>): OnboardingTask {
-  if (!task.steps?.length) return { ...task, doneAt: on };
-  return settle({ ...task, steps: task.steps.map((s) => (only && !only.has(s.id) ? s : { ...s, doneAt: on })) });
+  const at = seedTime(on);
+  if (!task.steps?.length) return { ...task, ...done({ by: task.assignee ?? "", at, on }), ...(task.assignee ? {} : { completedBy: undefined }) };
+  return settle({ ...task, steps: task.steps.map((s) => (only && !only.has(s.id) ? s : { ...s, ...done({ by: s.assignee ?? "", at, on }), ...(s.assignee ? {} : { completedBy: undefined }) })) });
 }
 
 export function stepProgress(task: OnboardingTask): { done: number; total: number } {

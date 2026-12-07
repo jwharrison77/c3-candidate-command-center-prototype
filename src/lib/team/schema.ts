@@ -14,8 +14,9 @@ import { WORK_STATES } from "@/lib/team/state-rules";
 /**
  * 2: candidates are records, and pipeline counts are worked out from them.
  * 3: requisitions and hires have a work state, and tasks name the state rule behind them.
- * 4: tasks can have steps with named assignees, the team has members, hires have an
- *    email for the welcome email, and candidates have profile links.
+ * 4: tasks and their steps have named assignees and record who completed them and
+ *    when, the team has members, hires have an email for the welcome email, and
+ *    candidates have profile links.
  */
 export const TEAM_SCHEMA_VERSION = 4;
 
@@ -98,6 +99,13 @@ export type TeamMember = z.infer<typeof teamMemberSchema>;
  * One part of a task that several people share, like the payroll record in
  * "Accounts created". The task is done when every step is done.
  */
+/** Who checked something off, and the exact time, for the record. Cleared when it's reopened. */
+const completion = {
+  completedBy: z.string().optional(),
+  /** ISO date and time. */
+  completedAt: z.string().optional(),
+};
+
 export const taskStepSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -105,6 +113,7 @@ export const taskStepSchema = z.object({
   /** The person responsible, by name. */
   assignee: z.string().optional(),
   doneAt: date.optional(),
+  ...completion,
 });
 export type TaskStep = z.infer<typeof taskStepSchema>;
 
@@ -121,6 +130,9 @@ export const onboardingTaskSchema = z.object({
   compliance: z.boolean(),
   dueDate: date,
   doneAt: date.optional(),
+  ...completion,
+  /** The person responsible, by name. Tasks with steps are assigned step by step. */
+  assignee: z.string().optional(),
   /** The state rule this task comes from, for its source and checked date. */
   rule: z.object({ state: z.enum(WORK_STATES), key: z.enum(RULE_KEYS) }).optional(),
   /** The due date is the demo's suggestion, because the state sets no fixed deadline. */
