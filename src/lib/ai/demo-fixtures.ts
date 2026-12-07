@@ -1,5 +1,6 @@
 import { addDays, format, nextDay, setHours, setMinutes, startOfDay, type Day } from "date-fns";
 import type { AiTransport, BetaMessage, BetaMessageParam } from "@/lib/ai/client";
+import { NOT_IN_DOCUMENT } from "@/lib/schema";
 
 /**
  * Demo mode's stand-in for the model: canned, fictional replies with no
@@ -91,12 +92,99 @@ function proposedStart(prompt: string, now: Date): Date {
   return setMinutes(setHours(base, h), m?.[2] ? Number(m[2]) : 0);
 }
 
+/** A fictional benefits summary for trying the explainer in demo mode. The HSA plan leaves out its out-of-pocket maximum on purpose. */
+export const DEMO_BENEFITS_TEXT = `Northwind Outfitters benefits summary (fictional)
+Bluepine PPO: employee premium $96 per paycheck. Deductible $750. Coinsurance 20%. Out-of-pocket maximum $3,500.
+Bluepine HSA Plan: employee premium $38 per paycheck. Deductible $2,000. Coinsurance 10%.
+401(k): the company matches 100% of the first 4% you contribute. The match vests over 3 years.`;
+
+const DEMO_BENEFITS = {
+  plans: [
+    { name: "Bluepine PPO", plainLanguage: "Costs more each paycheck ($96) but you pay less before coverage starts: a $750 deductible, then 20% of costs, capped at $3,500 a year." },
+    { name: "Bluepine HSA Plan", plainLanguage: "Costs less each paycheck ($38) but has a higher $2,000 deductible, then 10% of costs. The summary doesn't say what the yearly cap is." },
+    { name: "401(k) match", plainLanguage: "If you put in 4% of your pay, the company adds the same amount (100% of the first 4%). That money becomes fully yours after 3 years." },
+  ],
+  comparison: {
+    fields: ["Premium per Paycheck", "Deductible", "Coinsurance", "Out-of-Pocket Maximum"],
+    rows: [
+      { plan: "Bluepine PPO", values: ["$96", "$750", "20%", "$3,500"] },
+      { plan: "Bluepine HSA Plan", values: ["$38", "$2,000", "10%", NOT_IN_DOCUMENT] },
+    ],
+  },
+  questionsForHr: [
+    "What is the out-of-pocket maximum for the Bluepine HSA Plan?",
+    "Does the company put money into the HSA, and if so, how much?",
+    "How many paychecks are there in a year?",
+    "If I leave before the match vests, how much of it do I keep?",
+  ],
+  terms: [
+    { term: "Deductible", meaning: "What you pay for covered care each year before the plan starts sharing costs." },
+    { term: "Coinsurance", meaning: "Your share of a bill after the deductible, as a percentage. The plan pays the rest." },
+    { term: "Out-of-pocket maximum", meaning: "The most you'd pay for covered care in a year. After that, the plan pays in full." },
+    { term: "Vesting", meaning: "How long you need to stay before the employer's contributions are fully yours to keep." },
+  ],
+};
+
+function userText(req: { messages: BetaMessageParam[] }): string {
+  const m = req.messages[0];
+  return typeof m?.content === "string" ? m.content : "";
+}
+
+function jsonAfter(text: string, marker: string): unknown {
+  try {
+    return JSON.parse(text.slice(text.indexOf(marker) + marker.length).trim());
+  } catch {
+    return null;
+  }
+}
+
 export function demoTransport(opts: { now?: () => Date; delayMs?: number } = {}): AiTransport {
   const now = opts.now ?? (() => new Date());
   return {
     kind: "demo",
     async send(req) {
       if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
+
+      // Offer change explanations: only the values in the diff.
+      if (req.tools.some((t) => t.name === "explain_offer_change")) {
+        const rows = (jsonAfter(userText(req), "difference):") ?? []) as { field: string; before: string; after: string; difference: string }[];
+        const parts = rows.slice(0, 3).map((r) => (/^[+-]/.test(r.difference) ? `${r.field} went from ${r.before} to ${r.after}, a change of ${r.difference}` : `${r.field} changed from ${r.before} to ${r.after}`));
+        const summary = parts.length ? `${parts.join(". ")}.${rows.length > 3 ? ` ${rows.length - 3} other ${rows.length - 3 === 1 ? "field" : "fields"} changed too; see the table.` : ""} Check the table for the exact figures.` : "Nothing in the offer changed.";
+        return message([toolCall("explain_offer_change", { summary })]);
+      }
+
+      // Benefits explainer.
+      if (req.tools.some((t) => t.name === "benefits_explainer")) {
+        const text = userText(req);
+        if (text.includes("Bluepine")) return message([toolCall("benefits_explainer", DEMO_BENEFITS)]);
+        return message([
+          toolCall("benefits_explainer", {
+            plans: [{ name: "Your plan", plainLanguage: "Demo mode explains the sample summary only. Choose Use Sample Text to see a full example." }],
+            comparison: { fields: ["Deductible", "Out-of-Pocket Maximum"], rows: [{ plan: "Your plan", values: [NOT_IN_DOCUMENT, NOT_IN_DOCUMENT] }] },
+            questionsForHr: ["Can you send the full plan summary for each option?"],
+            terms: DEMO_BENEFITS.terms,
+          }),
+        ]);
+      }
+
+      // Interview debriefs.
+      if (req.tools.some((t) => t.name === "interview_debrief")) {
+        const data = (jsonAfter(userText(req), "Interview debrief:") ?? {}) as { opportunity?: string; interviewers?: string[]; notes?: string };
+        const company = (data.opportunity ?? "the team").split(",")[0];
+        const people = data.interviewers ?? [];
+        return message([
+          toolCall("interview_debrief", {
+            summary: `A solid conversation with ${company}. Your notes show good rapport and clear examples, with one question you'd like to answer more fully.`,
+            strongMoments: ["Clear story about shipping a project end to end", "Good questions about how the team measures success"],
+            gaps: ["The question on prioritizing competing requests could use a sharper example"],
+            followUps: [{ action: `Send thank-you notes to the ${company} interviewers` }, { action: "Write a short example on prioritization to share if asked" }],
+            thankYouNotes: people.map((p) => ({
+              interviewer: p,
+              note: `Hi ${p.split(" ")[0]},\n\nThank you for taking the time to talk with me today. I enjoyed hearing how the team works, and I'm even more excited about the role at ${company}.\n\nBest regards,`,
+            })),
+          }),
+        ]);
+      }
 
       // Follow-up drafts.
       if (req.tools.some((t) => t.name === "draft_message")) {

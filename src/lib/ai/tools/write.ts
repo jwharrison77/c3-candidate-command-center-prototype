@@ -2,6 +2,7 @@ import { z } from "zod";
 import { EVENT_TYPE_LABELS, findStage, formatDate, formatDateTimeWithZone, parseDue } from "@/lib/derive";
 import {
   BALL_IN_COURT,
+  benefitsExplanationSchema,
   CLOSED_REASONS,
   EVENT_TYPES,
   INTERVIEW_FORMATS,
@@ -78,6 +79,11 @@ export const WRITE_INPUTS = {
   set_resume: z.object({
     opportunityId: id,
     resumeVersionId: id,
+  }),
+  /** Offered by the benefits explainer, not to the model. */
+  save_benefits: z.object({
+    opportunityId: id,
+    explanation: benefitsExplanationSchema.omit({ savedAt: true }),
   }),
 } as const;
 
@@ -206,6 +212,22 @@ export function describeOp(doc: C3Document, op: Op): ChangeDescription {
       const name = (rid?: string) => doc.resumeVersions.find((r) => r.id === rid)?.name ?? NONE;
       return { target, title: "Tag the resume you sent", changes: [{ field: "Resume Version", before: name(opp?.resumeVersionId), after: name(op.resumeVersionId) }] };
     }
+    case "save_benefits": {
+      const e = op.explanation;
+      const plans = e.plans.map((p) => p.name).join(", ") || "no plans";
+      const saved = opp?.benefits;
+      return {
+        target,
+        title: "Save the benefits explanation",
+        changes: [
+          {
+            field: "Benefits Explanation",
+            before: saved ? `Saved ${saved.savedAt ? formatDate(new Date(saved.savedAt)) : ""}: ${saved.plans.map((p) => p.name).join(", ")}`.trim() : NONE,
+            after: `${plans}; ${e.questionsForHr.length} questions for HR`,
+          },
+        ],
+      };
+    }
   }
 }
 
@@ -267,6 +289,8 @@ export function editFields(doc: C3Document, op: Op): EditField[] {
       return [{ key: "prepNotes", label: "Prep Notes", type: "textarea" }];
     case "set_resume":
       return [{ key: "resumeVersionId", label: "Resume Version", type: "select", options: doc.resumeVersions.map((r) => ({ value: r.id, label: r.name })) }];
+    case "save_benefits":
+      return [];
   }
 }
 
@@ -324,6 +348,9 @@ function applyOne(r: Repository, doc: C3Document, op: Op) {
       return;
     case "set_resume":
       r.updateOpportunity(op.opportunityId, { resumeVersionId: op.resumeVersionId });
+      return;
+    case "save_benefits":
+      r.updateOpportunity(op.opportunityId, { benefits: { ...op.explanation, savedAt: new Date().toISOString() } });
       return;
   }
 }
