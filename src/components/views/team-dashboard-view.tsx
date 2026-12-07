@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, ChartColumn, ClipboardCheck, Hourglass, LayoutGrid, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/c3/badges";
+import { HELP, MetricHelp } from "@/components/team/metric-help";
 import { MentionsForYou } from "@/components/team/notes";
 import { CompliancePill, DuePill, formatDay, formatLongDay, SectionCard } from "@/components/team/parts";
 import {
@@ -52,17 +53,23 @@ function Metric({
   note,
   trend,
   direction,
+  help,
 }: {
   label: string;
   value: string;
   note: string;
   trend?: "good" | "bad" | "neutral";
   direction?: "up" | "down";
+  /** How the number is worked out, for metrics that aren't self-explanatory. */
+  help?: ReactNode;
 }) {
   const Icon = direction === "up" ? ArrowUpRight : direction === "down" ? ArrowDownRight : trend === "bad" ? TriangleAlert : null;
   return (
     <div className="grid content-start gap-1 rounded-lg border bg-card p-4 shadow-xs md:p-5">
-      <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
+      <dt className="flex items-start justify-between gap-2 text-sm font-medium text-muted-foreground">
+        <span>{label}</span>
+        {help ? <MetricHelp metric={label}>{help}</MetricHelp> : null}
+      </dt>
       <dd className="tabular text-3xl font-semibold tracking-tight md:text-4xl">{value}</dd>
       <dd className={cn("flex items-center gap-1 text-sm font-medium", trend === "good" ? "text-up" : trend === "bad" ? "text-warn" : "text-muted-foreground")}>
         {Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : null}
@@ -302,17 +309,19 @@ export function TeamDashboardView() {
             <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {admin ? (
                 <>
-                  <Metric label={`Hires, ${PERIOD_LABELS[period]}`} value={String(pm.hires)} {...hiresChange} />
+                  <Metric label={`Hires, ${PERIOD_LABELS[period]}`} value={String(pm.hires)} {...hiresChange} help={HELP.hires} />
                   <Metric
                     label={`Avg Days to Fill, ${PERIOD_LABELS[period]}`}
                     value={pm.avgDaysToFill === null ? "None" : String(pm.avgDaysToFill)}
                     {...fillChange}
+                    help={HELP.fill}
                   />
-                  <Metric label="Open Positions" value={String(m.openings)} note={`Across ${m.openReqs} open requisitions`} />
+                  <Metric label="Open Positions" value={String(m.openings)} note={`Across ${m.openReqs} open requisitions`} help={HELP.openPositions} />
                   <Metric
                     label="Offer Acceptance"
                     value={m.offerAcceptance === null ? "None" : `${m.offerAcceptance}%`}
                     note="Accepted out of offers answered"
+                    help={HELP.offers}
                   />
                   <Metric label="Starting in 14 Days" value={String(m.startingSoon)} note="Employees and contractors" />
                   <Metric
@@ -320,6 +329,7 @@ export function TeamDashboardView() {
                     value={String(m.overdueAll)}
                     note={m.overdueCompliance ? `${m.overdueCompliance} with a legal deadline` : "None with a legal deadline"}
                     trend={m.overdueCompliance ? "bad" : "neutral"}
+                    help={HELP.overdue}
                   />
                 </>
               ) : null}
@@ -329,8 +339,14 @@ export function TeamDashboardView() {
                     label="Open Positions"
                     value={String(m.openings)}
                     note={`Across your ${m.openReqs} open ${m.openReqs === 1 ? "requisition" : "requisitions"}`}
+                    help={HELP.openPositions}
                   />
-                  <Metric label="In Pipeline" value={String(inPipeline)} note={`${m.funnel.offer} ${m.funnel.offer === 1 ? "offer" : "offers"} out`} />
+                  <Metric
+                    label="In Pipeline"
+                    value={String(inPipeline)}
+                    note={`${m.funnel.offer} ${m.funnel.offer === 1 ? "offer" : "offers"} out`}
+                    help={HELP.inPipeline}
+                  />
                   <Metric
                     label="Stalled Candidates"
                     value={String(stalled.length)}
@@ -340,7 +356,12 @@ export function TeamDashboardView() {
                 </>
               ) : null}
               {viewer.role === "recruiter" ? (
-                <Metric label="Offer Acceptance" value={m.offerAcceptance === null ? "None" : `${m.offerAcceptance}%`} note="Accepted out of offers answered" />
+                <Metric
+                  label="Offer Acceptance"
+                  value={m.offerAcceptance === null ? "None" : `${m.offerAcceptance}%`}
+                  note="Accepted out of offers answered"
+                  help={HELP.offers}
+                />
               ) : null}
               {viewer.role === "hiring-manager" || viewer.role === "it" ? (
                 <>
@@ -354,13 +375,17 @@ export function TeamDashboardView() {
                     value={String(m.overdueTasks)}
                     note={viewer.role === "it" ? "Across every new hire" : "On your new hires' checklists"}
                     trend={m.overdueTasks ? "bad" : "neutral"}
+                    help={HELP.overdueTasks}
                   />
                 </>
               ) : null}
             </dl>
             {seesReqs ? (
               <div className="grid gap-2 rounded-lg border bg-card p-4 md:p-5">
-                <h3 className="font-semibold">{yours ? "Pipeline across your open requisitions" : "Pipeline across open requisitions"}</h3>
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="font-semibold">{yours ? "Pipeline across your open requisitions" : "Pipeline across open requisitions"}</h3>
+                  <MetricHelp metric="the pipeline">{HELP.pipeline}</MetricHelp>
+                </div>
                 <ol className="flex flex-wrap items-center gap-x-2 gap-y-2">
                   {(["applied", "screening", "interviewing", "offer"] as const).map((k, i) => (
                     <li key={k} className="flex items-center gap-2">
@@ -562,6 +587,7 @@ function MetricGraphs({
             measure="hires"
             highlight={PERIOD_MONTH_COUNT[period]}
             unit="hires"
+            help={HELP.hires}
           />
           <SparkTile
             title={`Avg days to fill, ${PERIOD_LABELS[period]}`}
@@ -570,14 +596,21 @@ function MetricGraphs({
             measure="avgDaysToFill"
             highlight={PERIOD_MONTH_COUNT[period]}
             unit="days"
+            help={HELP.fill}
           />
         </>
       ) : null}
-      {showOffers ? <AcceptanceMeter {...offers} /> : null}
+      {showOffers ? <AcceptanceMeter {...offers} help={HELP.offers} /> : null}
       {showReqs ? (
-        <SegmentedBar title="Open positions by health" parts={health} unit={["open position", "open positions"]} empty="No open positions right now." />
+        <SegmentedBar
+          title="Open positions by health"
+          parts={health}
+          unit={["open position", "open positions"]}
+          empty="No open positions right now."
+          help={HELP.health}
+        />
       ) : null}
-      {showReqs ? <PipelineBars funnel={funnel} title={pipelineTitle} /> : null}
+      {showReqs ? <PipelineBars funnel={funnel} title={pipelineTitle} help={HELP.pipeline} /> : null}
       {showTasks ? (
         <SegmentedBar
           title={tasksTitle}
@@ -585,6 +618,7 @@ function MetricGraphs({
           parts={tasks}
           unit={["task", "tasks"]}
           empty="No onboarding tasks in this view."
+          help={HELP.tasks}
         />
       ) : null}
     </div>

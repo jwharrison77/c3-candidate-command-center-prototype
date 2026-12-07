@@ -53,6 +53,16 @@ for (const scheme of ["light", "dark"] as const) {
       expect(await seriousViolations(page)).toEqual([]);
     });
 
+    test("a metric's How It's Calculated popover has no serious violations", async ({ page }) => {
+      await page.goto("/team/");
+      const metrics = page.getByRole("region", { name: "Metrics" });
+      await metrics.getByRole("button", { name: "Graphs" }).click();
+      await metrics.getByRole("button", { name: "How Open positions by health is calculated" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.waitForTimeout(250);
+      expect(await seriousViolations(page)).toEqual([]);
+    });
+
     test("the notes dialog with a share warning has no serious violations", async ({ page }) => {
       await page.goto("/team/requisition/?id=req-csr");
       await expect(page.locator("main h1")).toBeVisible();

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { AlarmClock, ArrowDownRight, ArrowUpRight, CalendarClock, CircleCheck, Hourglass, Pause, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { MonthlyStat } from "@/lib/team/schema";
+import { MetricHelp } from "@/components/team/metric-help";
 import { cn } from "@/lib/utils";
 
 /**
@@ -34,13 +35,16 @@ function Tip({ children, className }: { children: ReactNode; className?: string 
   );
 }
 
-export function ChartCard({ title, subtitle, className, children }: { title: string; subtitle?: string; className?: string; children: ReactNode }) {
+export function ChartCard({ title, subtitle, help, className, children }: { title: string; subtitle?: string; help?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <figure className={cn("grid content-start gap-3 rounded-lg border bg-card p-4 shadow-xs md:p-5", className)}>
-      <figcaption className="grid gap-0.5">
-        <span className="font-semibold">{title}</span>
-        {subtitle ? <span className="text-sm text-muted-foreground">{subtitle}</span> : null}
-      </figcaption>
+      <div className="flex items-start justify-between gap-2">
+        <figcaption className="grid gap-0.5">
+          <span className="font-semibold">{title}</span>
+          {subtitle ? <span className="text-sm text-muted-foreground">{subtitle}</span> : null}
+        </figcaption>
+        {help ? <MetricHelp metric={title}>{help}</MetricHelp> : null}
+      </div>
       {children}
     </figure>
   );
@@ -58,10 +62,12 @@ export function SparkTile({
   direction,
   history,
   measure,
+  help,
   highlight,
   unit,
 }: {
   title: string;
+  help?: ReactNode;
   value: string;
   note: string;
   trend?: "good" | "bad" | "neutral";
@@ -77,7 +83,7 @@ export function SparkTile({
   const Arrow = direction === "up" ? ArrowUpRight : direction === "down" ? ArrowDownRight : null;
   const summary = `${title}: ${value}. ${note}. Sparkline of the last ${history.length} months, with the selected ${highlight === 1 ? "month" : `${highlight} months`} highlighted.`;
   return (
-    <ChartCard title={title}>
+    <ChartCard title={title} help={help}>
       <div className="flex items-end justify-between gap-4">
         <div className="grid gap-1">
           <span className="text-4xl font-semibold tracking-tight">{value}</span>
@@ -125,11 +131,11 @@ export function SparkTile({
 // Meter: one ratio
 // ---------------------------------------------------------------------------
 
-export function AcceptanceMeter({ accepted, declined }: { accepted: number; declined: number }) {
+export function AcceptanceMeter({ accepted, declined, help }: { accepted: number; declined: number; help?: ReactNode }) {
   const answered = accepted + declined;
   const share = pct(accepted, answered);
   return (
-    <ChartCard title="Offer acceptance" subtitle="Accepted out of offers answered">
+    <ChartCard title="Offer acceptance" subtitle="Accepted out of offers answered" help={help}>
       {answered ? (
         <>
           <span className="text-4xl font-semibold tracking-tight">{share}%</span>
@@ -173,12 +179,12 @@ export function pipelineRows(funnel: Record<Stage, number>) {
   }));
 }
 
-export function PipelineBars({ funnel, title }: { funnel: Record<Stage, number>; title: string }) {
+export function PipelineBars({ funnel, title, help }: { funnel: Record<Stage, number>; title: string; help?: ReactNode }) {
   const rows = pipelineRows(funnel);
   const max = Math.max(1, ...rows.map((r) => r.value));
   const summary = `${title}: ${rows.map((r) => `${r.value} ${r.name}`).join(", ")}.`;
   return (
-    <ChartCard title={title} subtitle="Active candidates by stage, with the share that reached each stage from the one before" className="sm:col-span-2">
+    <ChartCard title={title} subtitle="Active candidates by stage, with the share that reached each stage from the one before" className="sm:col-span-2" help={help}>
       <div role="img" aria-label={summary} className="grid gap-3">
         {rows.map((r) => (
           <div key={r.key} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3">
@@ -223,9 +229,11 @@ export function SegmentedBar({
   parts,
   unit,
   empty,
+  help,
 }: {
   title: string;
   subtitle?: string;
+  help?: ReactNode;
   parts: Part[];
   unit: [string, string];
   empty: string;
@@ -235,7 +243,7 @@ export function SegmentedBar({
   const word = (n: number) => (n === 1 ? unit[0] : unit[1]);
   const summary = `${title}: ${total} ${word(total)}. ${parts.map((p) => `${p.label} ${p.value}`).join(", ")}.`;
   return (
-    <ChartCard title={title} subtitle={subtitle}>
+    <ChartCard title={title} subtitle={subtitle} help={help}>
       {total ? (
         <>
           <span className="text-4xl font-semibold tracking-tight">
