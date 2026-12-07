@@ -1,5 +1,5 @@
 // Captures Today, Pipeline and Opportunity detail (demo data) in light and dark
-// themes into docs/screenshots/. Needs the static server: node scripts/serve-out.mjs 4321
+// themes, plus the v2 onboarding, offer, debrief and Reports views, into docs/screenshots/. Needs the static server: node scripts/serve-out.mjs 4321
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
@@ -20,6 +20,68 @@ for (const scheme of ["light", "dark"]) {
   await page.getByRole("dialog").waitFor();
   await page.waitForTimeout(250);
   await page.screenshot({ path: `docs/screenshots/opportunity-${scheme}.png` });
+  await page.close();
+}
+
+// Ask C3 v2: onboarding, pre-check, offer panels, benefits, debrief and Reports (light theme).
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "light", timezoneId: "America/New_York" });
+  const shot = (name, target = page) => target.screenshot({ path: `docs/screenshots/${name}.png` });
+  const open = async (company) => {
+    await page.goto(`${base}/pipeline/?demo=1`);
+    await page.locator("h3 button", { hasText: company }).click();
+    await page.getByRole("link", { name: "Open Full Page" }).click();
+    await page.getByRole("heading", { level: 1, name: new RegExp(company) }).waitFor();
+  };
+  // Northwind is on the Placed tab, so open it from Today's onboarding list.
+  await page.goto(`${base}/?demo=1`);
+  await page.locator("#onboarding-due a").first().click();
+  await page.getByRole("progressbar").waitFor();
+  await page.waitForTimeout(600);
+  await shot("v2-onboarding");
+
+  await open("Vantafield Security");
+  await page.locator("#main").focus();
+  await page.keyboard.press("Shift+H");
+  await page.getByRole("button", { name: "What Changed?" }).click();
+  await page.locator("[data-change-summary] p").first().waitFor();
+  await page.waitForTimeout(300);
+  await page.locator("[data-what-changed]").scrollIntoViewIfNeeded();
+  await shot("v2-offer-what-changed", page.locator("[data-what-changed]"));
+  await shot("v2-pay-fairness", page.locator("[data-fairness]"));
+  await page.getByRole("button", { name: "Explain My Benefits" }).click();
+  const benefits = page.getByRole("dialog", { name: /Explain my benefits/ });
+  await benefits.getByRole("button", { name: "Use Sample Text" }).click();
+  await benefits.getByRole("button", { name: "Explain Benefits" }).click();
+  await benefits.locator("[data-benefits-result]").waitFor();
+  await page.waitForTimeout(300);
+  await shot("v2-benefits", benefits.locator("[data-benefits-result]"));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  await page.getByRole("button", { name: /^Move To another stage/ }).first().click();
+  await page.getByRole("menuitem", { name: "Offer Accepted" }).click();
+  await page.locator("[data-precheck]").waitFor();
+  await page.waitForTimeout(400);
+  await shot("v2-precheck");
+  await page.keyboard.press("Escape");
+
+  await open("Halcyon Grove Media");
+  await page.getByRole("button", { name: /^Add Debrief/ }).first().click();
+  const form = page.locator("[data-debrief-form]");
+  await form.getByLabel(/Your Notes/).fill("Good rapport with Marcus. The roadmap answer ran long; tighten it.");
+  await form.getByRole("radio", { name: /4/ }).check();
+  await form.getByRole("button", { name: "Save and Summarize" }).click();
+  await form.locator("[data-debrief-result]").waitFor();
+  await page.mouse.move(0, 0);
+  // Let the "Debrief saved" toast clear so it doesn't cover the approval card.
+  await page.locator("#app-live-region:empty").waitFor({ state: "attached", timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  await shot("v2-debrief", form);
+
+  await page.goto(`${base}/reports/?demo=1`);
+  await page.getByRole("heading", { level: 1, name: "Reports" }).waitFor();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: "docs/screenshots/v2-reports.png", fullPage: true });
   await page.close();
 }
 await browser.close();

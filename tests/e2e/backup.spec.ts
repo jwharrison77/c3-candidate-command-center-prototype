@@ -21,17 +21,18 @@ test("export then import round-trips identical data", async ({ page }, testInfo)
   await page.getByLabel("Company (required)").fill("Not in backup");
   await page.getByLabel("Role Title (required)").fill("PM");
   await page.getByRole("button", { name: "Add opportunity" }).click();
-  expect(JSON.parse((await readStoredDoc(page))!).opportunities).toHaveLength(19);
+  expect(JSON.parse((await readStoredDoc(page))!).opportunities).toHaveLength(20);
 
   await page.goto("/settings/");
   await page.getByRole("radio", { name: /Replace All Data/ }).check();
   await page.getByLabel("JSON File (.json)").setInputFiles(file);
   const confirm = page.getByRole("alertdialog", { name: "Replace your data with this backup?" });
-  await expect(confirm).toContainText("Opportunities18");
+  await expect(confirm).toContainText("Opportunities19");
   await expect(confirm).toContainText("Contacts6");
   await expect(confirm).toContainText("Resume versions3");
+  await expect(confirm).toContainText("Onboarding tasks14");
   await confirm.getByRole("button", { name: "Replace Data" }).click();
-  await expect(liveRegion(page)).toHaveText("Imported 18 opportunities.");
+  await expect(liveRegion(page)).toHaveText("Imported 19 opportunities.");
   expect(JSON.parse((await readStoredDoc(page))!)).toEqual(JSON.parse(exported));
 
   // A second export is byte-identical to the first.
@@ -94,7 +95,7 @@ test("pasted AI JSON is added to existing data after review", async ({ page }) =
   await expect(page.getByLabel("Or Paste JSON")).toHaveValue("");
 
   const stored = JSON.parse((await readStoredDoc(page))!);
-  expect(stored.opportunities).toHaveLength(19);
+  expect(stored.opportunities).toHaveLength(20);
   expect(stored.contacts).toHaveLength(7);
 
   // Importing the same thing again finds nothing new.
