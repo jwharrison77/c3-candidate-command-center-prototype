@@ -18,6 +18,7 @@ import {
   Plus,
   Sparkles,
   TriangleAlert,
+  ClipboardCheck,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,8 +42,11 @@ import {
   parseDue,
   relativeTime,
 } from "@/lib/derive";
-import { useC3, useDoc, useNow } from "@/lib/store/context";
+import { useActions, useC3, useDoc, useNow } from "@/lib/store/context";
 import { AuditCard } from "@/components/c3/audit-card";
+import { OWNER_LABELS, TaskDue } from "@/components/c3/onboarding/checklist";
+import { onboardingDueSoon } from "@/lib/onboarding/checklist";
+import { toDateString } from "@/lib/team/onboarding";
 import { ReportView } from "@/components/c3/ask/report-view";
 import { useAi } from "@/lib/ai/context";
 import { computeReport } from "@/lib/ai/tools/report";
@@ -201,6 +205,43 @@ function SignalsPanel({ signals }: { signals: Signal[] }) {
 }
 
 /** Reports pinned from Ask C3, recomputed from current data each time. Hidden when none are pinned. */
+/** Open onboarding tasks overdue or due within 2 days, so nothing slips before a start date. */
+function OnboardingDue({ doc, now }: { doc: C3Document; now: Date }) {
+  const { guard } = useActions();
+  const due = onboardingDueSoon(doc, now);
+  if (!due.length) return null;
+  const today = toDateString(now);
+  return (
+    <TodaySection id="onboarding-due" title="Onboarding due soon" icon={ClipboardCheck} count={due.length}>
+      <p className="text-sm text-muted-foreground">Open tasks that are overdue or due in the next 2 days.</p>
+      <ul className="grid gap-2">
+        {due.map(({ task, opportunity }) => (
+          <li key={task.id} className="flex items-start gap-3 rounded-lg border p-3">
+            <input
+              id={`today-task-${task.id}`}
+              type="checkbox"
+              checked={false}
+              onChange={() => guard((r) => r.updateOnboardingTask(task.id, { status: "Done" }), () => `${task.title} done`)}
+              className="mt-0.5 size-6 shrink-0 accent-[var(--up)]"
+              aria-label={`Mark done: ${task.title}, ${opportunity.company}`}
+            />
+            <div className="grid min-w-0 flex-1 gap-1">
+              <Link href={`/opportunity/?id=${opportunity.id}&tab=onboarding`} className="w-fit font-medium underline-offset-2 hover:underline">
+                {task.title}
+              </Link>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                <span>{opportunity.company}</span>
+                <span>{OWNER_LABELS[task.owner]}</span>
+                <TaskDue task={task} today={today} />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </TodaySection>
+  );
+}
+
 function PinnedReports({ doc, now }: { doc: C3Document; now: Date }) {
   const { pinned, unpin } = useAi();
   const { announce } = useC3();
@@ -307,6 +348,8 @@ export function TodayView() {
           </dl>
         </section>
       ) : null}
+
+      {hasData ? <OnboardingDue doc={doc} now={now} /> : null}
 
       {hasData ? <SignalsPanel signals={signals} /> : null}
 

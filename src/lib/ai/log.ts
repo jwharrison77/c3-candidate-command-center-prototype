@@ -14,10 +14,14 @@ export const PIN_LIMIT = 4;
 export const OUTCOMES = ["shown", "applied", "edited", "cancelled"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
+/** What made the request: Ask C3, a follow-up draft, an offer explanation, the benefits explainer or a debrief. */
+export const LOG_KINDS = ["ask", "draft", "offer", "benefits", "debrief"] as const;
+export type LogKind = (typeof LOG_KINDS)[number];
+
 export const logEntrySchema = z.object({
   id: z.string(),
   at: z.string(),
-  kind: z.enum(["ask", "draft"]),
+  kind: z.enum(LOG_KINDS),
   prompt: z.string(),
   tools: z.array(z.string()),
   proposals: z.array(z.object({ summary: z.string(), outcome: z.enum(OUTCOMES) })),

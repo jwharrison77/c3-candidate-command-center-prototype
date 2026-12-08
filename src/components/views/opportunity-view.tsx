@@ -50,7 +50,7 @@ export function OpportunityView() {
         {back.label}
       </Link>
       {opp ? (
-        <OpportunityDetail opportunity={opp} onDeleted={() => router.push(back.href)} />
+        <OpportunityDetail key={`${opp.id}-${params.get("tab") ?? ""}`} opportunity={opp} initialTab={params.get("tab") === "onboarding" ? "onboarding" : undefined} onDeleted={() => router.push(back.href)} />
       ) : (
         <div className="grid gap-2">
           <h1 className="text-3xl font-semibold tracking-tight">Opportunity not found</h1>

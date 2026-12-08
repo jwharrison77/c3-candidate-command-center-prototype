@@ -1,5 +1,6 @@
 "use client";
 
+import { OfferTargets } from "@/components/c3/offers/targets";
 import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { Download, Plus, Users } from "lucide-react";
@@ -134,6 +135,10 @@ export function SettingsView() {
 
       <Card id="rounds" title="Default interview rounds" description="New opportunities start with these rounds. You can still edit rounds on each opportunity.">
         <RoundsTemplate key={settings.defaultRounds.join("|")} rounds={settings.defaultRounds} onSave={(r) => guard((x) => x.updateSettings({ defaultRounds: r }), () => "Default rounds saved")} />
+      </Card>
+
+      <Card id="offer-targets" title="Offer targets" description="Used by the pay fairness check on offers and the pre-check before you accept one. They stay in this browser.">
+        <OfferTargets />
       </Card>
 
       <Card id="ai" title="AI" description="Ask C3 answers questions about your pipeline and prepares changes for you to approve, using your own Anthropic API key. It sends only the fields an answer needs: never contact emails, and no comp when Hide Comp is on.">

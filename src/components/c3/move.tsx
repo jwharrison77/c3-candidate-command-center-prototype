@@ -22,50 +22,122 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, NativeSelect } from "@/components/c3/field";
 import { CLOSED_REASONS, STAGE_GROUPS, STAGE_IDS, type ClosedReason, type Opportunity } from "@/lib/schema";
-import { useActions, useDoc } from "@/lib/store/context";
+import { useActions, useC3, useDoc } from "@/lib/store/context";
+import { precheck, type PrecheckWarning } from "@/lib/precheck";
+import { PrecheckDialog, StartDetailsDialog, restoreFocus } from "@/components/c3/onboarding/stage-dialogs";
 
 const GROUP_LABELS = { prospecting: "Prospecting", active: "Active", placed: "Placed", closed: "Closed" };
 
+type Step = "precheck" | "reason" | "start";
+interface Pending {
+  opp: Opportunity;
+  stageId: string;
+  reason?: ClosedReason;
+  step: Step;
+  warnings: PrecheckWarning[];
+}
+
 /**
- * Moves an opportunity, prompting for a closed reason when the target is
- * Closed. Returns `requestMove` and the dialog element to render.
+ * Moves an opportunity. Big moves (Offer Accepted, Closed, Rejected) get a
+ * pre-check first, only when there's something to warn about. Closing asks
+ * for a reason; accepting an offer asks for the start date and work state and
+ * builds the onboarding checklist. Returns `requestMove` and the dialogs.
  */
+/**
+ * Where focus goes back to when a move dialog closes: whatever had focus, or,
+ * if a menu was still handing focus back (so focus is on the body or in the
+ * menu), the visible Move To trigger for this opportunity.
+ */
+function focusTarget(oppId: string): HTMLElement | null {
+  const active = document.activeElement as HTMLElement | null;
+  if (active && active !== document.body && !active.closest("[role=menu]")) return active;
+  const triggers = Array.from(document.querySelectorAll<HTMLElement>(`[data-move-trigger="${CSS.escape(oppId)}"]`));
+  return triggers.find((t) => t.getClientRects().length > 0) ?? null;
+}
+
 export function useStageMover(onCancel?: () => void) {
-  const { move } = useActions();
-  const [pending, setPending] = useState<Opportunity | null>(null);
+  const { move, guard } = useActions();
+  const { celebrate } = useC3();
+  const doc = useDoc();
+  const [pending, setPending] = useState<Pending | null>(null);
   const returnTo = useRef<HTMLElement | null>(null);
 
-  const requestMove = useCallback(
-    (opp: Opportunity, stageId: string) => {
-      if (opp.stageId === stageId) return;
-      if (stageId === STAGE_IDS.closed) {
-        // Defer so a menu that triggered this can return focus first; the
-        // dialog then returns focus to that same trigger on close.
-        window.setTimeout(() => {
-          returnTo.current = document.activeElement as HTMLElement | null;
-          setPending(opp);
-        }, 0);
-        return;
-      }
-      move(opp.id, stageId);
+  const nextStep = (stageId: string, reason?: ClosedReason): Step | null =>
+    stageId === STAGE_IDS.closed && !reason ? "reason" : stageId === STAGE_IDS.offerAccepted ? "start" : null;
+
+  const finish = useCallback(
+    (opp: Opportunity, stageId: string, reason?: ClosedReason) => {
+      setPending(null);
+      move(opp.id, stageId, reason);
     },
     [move],
   );
 
-  const dialog = (
-    <CloseReasonDialog
-      opportunity={pending}
-      returnTo={returnTo}
-      onCancel={() => {
-        setPending(null);
-        onCancel?.();
-      }}
-      onConfirm={(reason) => {
-        if (pending) move(pending.id, STAGE_IDS.closed, reason);
-        setPending(null);
-      }}
-    />
+  const requestMove = useCallback(
+    (opp: Opportunity, stageId: string, reason?: ClosedReason) => {
+      if (opp.stageId === stageId || !doc) return;
+      const warnings = precheck(doc, opp, stageId, new Date());
+      const step: Step | null = warnings.length ? "precheck" : nextStep(stageId, reason);
+      if (!step) {
+        move(opp.id, stageId, reason);
+        return;
+      }
+      // Defer so a menu that triggered this can return focus first; the
+      // dialog then returns focus to that same trigger on close.
+      window.setTimeout(() => {
+        returnTo.current = focusTarget(opp.id);
+        setPending({ opp, stageId, reason, step, warnings });
+      }, 0);
+    },
+    [doc, move],
   );
+
+  const cancel = () => {
+    setPending(null);
+    onCancel?.();
+  };
+
+  const dialog = doc ? (
+    <>
+      <PrecheckDialog
+        doc={doc}
+        opportunity={pending?.step === "precheck" ? pending.opp : null}
+        targetStageId={pending?.stageId ?? ""}
+        warnings={pending?.warnings ?? []}
+        returnTo={returnTo}
+        onCancel={cancel}
+        onContinue={() => {
+          if (!pending) return;
+          const step = nextStep(pending.stageId, pending.reason);
+          if (step) setPending({ ...pending, step });
+          else finish(pending.opp, pending.stageId, pending.reason);
+        }}
+      />
+      <CloseReasonDialog
+        opportunity={pending?.step === "reason" ? pending.opp : null}
+        returnTo={returnTo}
+        onCancel={cancel}
+        onConfirm={(reason) => {
+          if (pending) finish(pending.opp, STAGE_IDS.closed, reason);
+        }}
+      />
+      <StartDetailsDialog
+        opportunity={pending?.step === "start" ? pending.opp : null}
+        returnTo={returnTo}
+        onCancel={cancel}
+        onConfirm={(details) => {
+          if (!pending) return;
+          const opp = pending.opp;
+          setPending(null);
+          const result = guard(
+            (r) => r.acceptOffer(opp.id, details),
+            (res) => `${opp.company} moved to Offer Accepted. Checklist created with ${res.tasks.length} tasks. Filled in from this opportunity: ${res.carriedOver.join(", ")}`,
+          );
+          if (result) celebrate(opp.id);
+        }}
+      />
+    </>
+  ) : null;
 
   return { requestMove, dialog };
 }
@@ -108,11 +180,8 @@ function CloseReasonDialog({
     >
       <DialogContent
         className="sm:max-w-md"
-        onCloseAutoFocus={(e) => {
-          // No Radix Trigger here. If the card moved, the board refocuses it instead.
-          e.preventDefault();
-          if (returnTo.current?.isConnected) returnTo.current.focus();
-        }}
+        // No Radix Trigger here. If the card moved, the board refocuses it instead.
+        onCloseAutoFocus={(e) => restoreFocus(e, returnTo)}
       >
         <form onSubmit={submit} noValidate className="grid gap-4">
           <DialogHeader>
@@ -168,6 +237,7 @@ export function MoveToMenu({
         {compact ? (
           <Button
             ref={triggerRef}
+            data-move-trigger={opportunity.id}
             variant="ghost"
             size="icon"
             className="shrink-0 text-muted-foreground"
@@ -176,7 +246,7 @@ export function MoveToMenu({
             <MoreHorizontal aria-hidden="true" />
           </Button>
         ) : (
-          <Button ref={triggerRef} variant="outline" size={size}>
+          <Button ref={triggerRef} data-move-trigger={opportunity.id} variant="outline" size={size}>
             <ArrowRightLeft aria-hidden="true" />
             <span>Move To</span>
             <span className="sr-only"> another stage: {opportunity.company}</span>
@@ -189,7 +259,9 @@ export function MoveToMenu({
         onCloseAutoFocus={(e) => {
           // After a move the card re-mounts in its new column and the board
           // focuses the new trigger; don't send focus to the detached old one.
-          if (!triggerRef.current?.isConnected) e.preventDefault();
+          // And if the move opened a dialog (pre-check, start details), that
+          // dialog keeps focus: the menu finishes closing after it opens.
+          if (!triggerRef.current?.isConnected || document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) e.preventDefault();
         }}
       >
         {compact ? (

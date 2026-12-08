@@ -128,7 +128,7 @@ export function ApprovalCard({ ops: initial, heading = "Review these changes", o
               <CircleCheck aria-hidden="true" />
               Apply{ops.length > 1 ? ` ${ops.length} Changes` : ""}
             </Button>
-            {phase.kind === "review" ? (
+            {phase.kind === "review" && ops.some((op) => editFields(doc, op).length) ? (
               <Button variant="outline" onClick={() => setPhase({ kind: "edit" })}>
                 <PencilLine aria-hidden="true" />
                 Edit

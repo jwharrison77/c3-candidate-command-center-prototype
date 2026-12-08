@@ -1,4 +1,5 @@
-import { addDays, addMinutes, setHours, setMinutes, startOfDay } from "date-fns";
+import { addDays, addMinutes, nextMonday, setHours, setMinutes, startOfDay } from "date-fns";
+import { generateChecklist } from "@/lib/onboarding/checklist";
 import { localInputToIsoWithOffset, toDateInputValue, toDateTimeInputValue } from "@/lib/derive";
 import {
   DEFAULT_ROUND_NAMES,
@@ -59,6 +60,8 @@ export function buildSeed(now: Date = new Date()): C3Document {
         daysOffPerYear: 22,
         healthCoverageCost: 7800,
         homeLocation: "Denver, CO",
+        targetBase: 200000,
+        walkAwayBase: 180000,
       },
     },
   };
@@ -214,12 +217,21 @@ export function buildSeed(now: Date = new Date()): C3Document {
   ev(stonebridge, "feedback", 2, "Take-home received well.", "Email");
   interview(stonebridge, at(4, 11, 30), 1, "Recorded", ["Async video review"], "Record a 10 minute walkthrough of the take-home.");
 
-  const vantafield = opp({ company: "Vantafield Security", roleTitle: "Principal Product Manager", stageId: STAGE_IDS.offer, source: "Email", ballInCourt: "me", nextAction: "Review the offer and draft a counter", nextActionDue: dateOnly(2), contactIds: [sofia.id], resumeVersionId: rLeader.id, interviewRounds: rounds(3), workMode: "Hybrid", location: "Seattle, WA", comp: comp({ rateType: "salary", baseMin: 188000, baseMax: 188000, bonus: "12% target", equity: "0.08% over 4 years", benefitsNotes: "Full medical, $2k learning budget", pto: "Twenty days per year", source: "Offer letter", employmentType: "w2", exempt: true, bonusTargetPercent: 12, paidHolidays: 10, paidTimeOffDays: 20, benefitsValue: 11000 }) });
+  const vantafield = opp({ company: "Vantafield Security", roleTitle: "Principal Product Manager", stageId: STAGE_IDS.offer, source: "Email", ballInCourt: "me", nextAction: "Review the offer and draft a counter", nextActionDue: dateOnly(2), contactIds: [sofia.id], resumeVersionId: rLeader.id, interviewRounds: rounds(3), workMode: "Hybrid", location: "Seattle, WA", comp: comp({ rateType: "salary", baseMin: 188000, baseMax: 188000, bonus: "12% target", equity: "0.08% over 4 years", benefitsNotes: "Full medical, $2k learning budget", pto: "Twenty days per year", source: "Offer letter", employmentType: "w2", exempt: true, bonusTargetPercent: 12, paidHolidays: 10, paidTimeOffDays: 20, benefitsValue: 11000, postedRange: "$190k to $230k" }) });
+  // The first written offer, before the recruiter improved it: "What changed?" compares against this.
+  vantafield.compHistory = [
+    { id: sid(), at: iso(daysAgo(1, 15)), previous: { ...vantafield.comp!, baseMin: 180000, baseMax: 180000, bonus: "10% target", bonusTargetPercent: 10, paidTimeOffDays: 15, pto: "Fifteen days per year" } },
+  ];
+  vantafield.benchmarks = [{ id: sid(), label: "Principal PM, Seattle", min: 185000, max: 215000, source: "Salary survey shared by a mentor", date: dateOnly(-30) }];
   ev(vantafield, "outreach", 30, "Sofia reached out about the principal role.", "Email");
   ev(vantafield, "interview", 10, "Final round onsite.", "Onsite");
   ev(vantafield, "offer", 1, "Verbal offer from Sofia; written offer to follow.", "Phone");
 
   // --- Placed ---------------------------------------------------------------
+  const northwind = opp({ company: "Northwind Outfitters", roleTitle: "Senior Product Manager, Commerce", stageId: STAGE_IDS.offerAccepted, source: "Referral", ballInCourt: "me", resumeVersionId: rGrowth.id, interviewRounds: rounds(3), workMode: "Hybrid", location: "Atlanta, GA", updatedDaysAgo: 6, comp: comp({ rateType: "salary", baseMin: 152000, baseMax: 152000, bonus: "8% target", pto: "Eighteen days per year", postedRange: "$145k to $170k", source: "Offer letter", employmentType: "w2" }) });
+  ev(northwind, "offer", 8, "Written offer received.", "Email");
+  ev(northwind, "note", 6, "Accepted the offer.", "Email");
+
   const lumen = opp({ company: "Lumen & Lark", roleTitle: "Product Strategy Contractor", stageId: STAGE_IDS.contractEnded, source: "Direct", ballInCourt: "them", updatedDaysAgo: 20, comp: comp({ rateType: "hourly", baseMin: 96, baseMax: 112, source: "Contract", employmentType: "1099" }) });
   ev(lumen, "note", 20, "Contract wrapped; good reference available.", "Email");
 
@@ -239,13 +251,17 @@ export function buildSeed(now: Date = new Date()): C3Document {
   ev(juniper, "outreach", 22, "Recruiter outreach.", "Email");
   ev(juniper, "note", 15, "Withdrew: role requires relocation.", "Email");
 
-  return {
-    schemaVersion: SCHEMA_VERSION,
-    workspace,
-    opportunities,
-    events,
-    interviews,
-    contacts,
-    resumeVersions,
-  };
+  const doc: C3Document = { schemaVersion: SCHEMA_VERSION, workspace, opportunities, events, interviews, contacts, resumeVersions, onboardingTasks: [] };
+
+  // Northwind's checklist, made when the offer was accepted 6 days ago, with some progress.
+  const accepted = daysAgo(6);
+  const startDate = toDateInputValue(nextMonday(addDays(now, 6)));
+  const { tasks, info } = generateChecklist(doc, northwind, { startDate, workState: "GA", portalUrl: "https://example.com/onboarding" }, accepted);
+  northwind.onboarding = { ...info, generatedAt: iso(accepted) };
+  const signedOn = toDateInputValue(daysAgo(5));
+  doc.onboardingTasks = tasks.map((t) => {
+    const done = t.key === "offer" || t.key === "nda";
+    return { ...t, id: sid(), createdAt: iso(accepted), updatedAt: iso(accepted), status: done ? "Done" : t.key === "background" ? "In progress" : "Not started", signedDate: done ? signedOn : undefined };
+  });
+  return doc;
 }

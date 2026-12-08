@@ -51,7 +51,7 @@ test("Hide comp removes every comp value from the DOM", async ({ page }) => {
   for (const o of seed.opportunities.filter((x) => x.comp)) {
     await page.goto(`/opportunity/?id=${o.id}`);
     await expect(page.getByRole("heading", { level: 1, name: new RegExp(o.company) })).toBeVisible();
-    await expect(page.locator("main").getByText("Compensation hidden")).toBeAttached();
+    await expect(page.locator("main").getByText("Compensation hidden").first()).toBeAttached();
     await expectNoComp(page, `detail ${o.company}`);
   }
 });

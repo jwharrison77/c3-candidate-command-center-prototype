@@ -114,8 +114,15 @@ const opportunityInput = z.object({
   interviews: z.array(interviewInput).default([]),
 });
 
+/**
+ * The additions format has its own version, separate from the backup's
+ * schemaVersion, so files written by AI tools keep working as the backup
+ * format grows. Version 2 backups use the same additions shape.
+ */
+export const ADDITIONS_VERSION = 1 as const;
+
 export const additionsSchema = z.object({
-  schemaVersion: z.literal(SCHEMA_VERSION),
+  schemaVersion: z.union([z.literal(ADDITIONS_VERSION), z.literal(SCHEMA_VERSION)]),
   kind: z.literal(ADDITIONS_KIND),
   contacts: z.array(contactInput).default([]),
   resumeVersions: z.array(resumeInput).default([]),
@@ -169,7 +176,7 @@ function stripCodeFence(raw: string): string {
 export function backupToAdditions(doc: C3Document): Additions {
   const RECORD = ["id", "createdAt", "updatedAt"] as const;
   return {
-    schemaVersion: SCHEMA_VERSION,
+    schemaVersion: ADDITIONS_VERSION,
     kind: ADDITIONS_KIND,
     contacts: doc.contacts.map((c) => ({ ref: c.id, ...withoutKeys(c, RECORD) })),
     resumeVersions: doc.resumeVersions.map((r) => ({ ref: r.id, ...withoutKeys(r, RECORD) })),

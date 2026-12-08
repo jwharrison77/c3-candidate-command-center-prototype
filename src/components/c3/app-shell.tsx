@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } f
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  ChartColumn,
   BriefcaseBusiness,
   CalendarDays,
   ClipboardCheck,
@@ -54,6 +55,7 @@ const NAV: NavItem[] = [
   { href: "/interviews/", label: "Interviews", icon: CalendarDays, inTabBar: true },
   { href: "/pay/", label: "Pay", icon: Wallet, inTabBar: true },
   { href: "/resumes/", label: "Resumes", icon: FileText, inTabBar: true },
+  { href: "/reports/", label: "Reports", icon: ChartColumn, inTabBar: false },
   { href: "/settings/", label: "Settings", icon: Settings, inTabBar: false },
 ];
 

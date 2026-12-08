@@ -235,6 +235,7 @@ export function ImportPanel() {
                   ["Interviews", pending.doc.interviews.length],
                   ["Contacts", pending.doc.contacts.length],
                   ["Resume versions", pending.doc.resumeVersions.length],
+                  ["Onboarding tasks", pending.doc.onboardingTasks.length],
                 ]}
               />
               <AlertDialogFooter>

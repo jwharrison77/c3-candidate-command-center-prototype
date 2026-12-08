@@ -3,6 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { READ_INPUTS, type ReadToolName } from "@/lib/ai/tools/read";
 import { reportSpecSchema } from "@/lib/ai/tools/report";
 import { MODEL_WRITE_TOOLS, WRITE_INPUTS } from "@/lib/ai/tools/write";
+import { benefitsExplanationSchema } from "@/lib/schema";
 
 /**
  * Every tool the model can call, in one place. Read tools run locally; write
@@ -35,6 +36,25 @@ export const draftSchema = z.object({
   body: z.string().trim().min(1),
 });
 
+/** explain_offer_change: words only. Every number must come from the diff it was given. */
+export const offerExplanationSchema = z.object({
+  summary: z.string().trim().min(1).max(900),
+});
+
+/** benefits_explainer: the structured explanation, without the saved date. */
+export const benefitsToolSchema = benefitsExplanationSchema.omit({ savedAt: true });
+export type BenefitsToolResult = z.output<typeof benefitsToolSchema>;
+
+/** interview_debrief: a summary of the person's own notes, plus drafts to copy. */
+export const debriefToolSchema = z.object({
+  summary: z.string().trim().min(1),
+  strongMoments: z.array(z.string().trim().min(1)).max(8),
+  gaps: z.array(z.string().trim().min(1)).max(8),
+  followUps: z.array(z.object({ action: z.string().trim().min(1), due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() })).max(6),
+  thankYouNotes: z.array(z.object({ interviewer: z.string().trim().min(1), note: z.string().trim().min(1) })).max(10),
+});
+export type DebriefToolResult = z.output<typeof debriefToolSchema>;
+
 const DESCRIPTIONS: Record<string, string> = {
   search_opportunities:
     "Find the person's tracked opportunities (job applications). Filters combine. ballInCourt 'me' means the person owes the next step; 'them' means they're waiting on the employer. Today's 'Your Move' list is ballInCourt 'me', onHold false, openOnly true. 'Going quiet' is ballInCourt 'them', onHold false, staleOnly true. Closed opportunities are left out unless includeClosed is true or a stage filter is given.",
@@ -59,6 +79,12 @@ const DESCRIPTIONS: Record<string, string> = {
   answer:
     "Give the person your final answer. Always finish with this tool. citedOpportunityIds lists the ids of the opportunities your answer relies on, taken from tool results. Plain sentences; short lists start lines with '- '.",
   draft_message: "Return a short follow-up message draft. The person edits and sends it themselves.",
+  explain_offer_change:
+    "Explain what changed in a job offer in 2 to 3 plain sentences. Use only the before, after and difference values in the diff you were given; never calculate or invent a number.",
+  benefits_explainer:
+    "Explain the pasted benefits summary. plans: each plan in plain language. comparison: fields are only the things the text actually states (for example premium, deductible, out-of-pocket maximum, coinsurance, employer 401(k) match); one row per plan, values in field order, copied from the text; when a plan's value isn't in the text, use exactly 'Not in your document'. questionsForHr: what to ask HR about gaps. terms: explain deductible, coinsurance, out-of-pocket maximum and vesting, plus any other term the text uses.",
+  interview_debrief:
+    "Turn the person's rough interview notes into a debrief: a short summary, strong moments, gaps to address, follow-up items (each a short next action, optional due date YYYY-MM-DD), and a short, warm thank-you note for each interviewer named on the interview. Use only what the notes say.",
 };
 
 function schemaFor(schema: z.ZodType): ToolDef["input_schema"] {
@@ -85,3 +111,7 @@ export function askTools(): ToolDef[] {
 export function draftTools(): ToolDef[] {
   return [def("draft_message", draftSchema)];
 }
+
+export const offerTools = (): ToolDef[] => [def("explain_offer_change", offerExplanationSchema)];
+export const benefitsTools = (): ToolDef[] => [def("benefits_explainer", benefitsToolSchema)];
+export const debriefTools = (): ToolDef[] => [def("interview_debrief", debriefToolSchema)];

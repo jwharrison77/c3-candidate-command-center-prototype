@@ -44,7 +44,7 @@ test("demo mode never writes to localStorage", async ({ page }) => {
 test("banner, Reset Demo restores the seed, Exit Demo returns to real data", async ({ page }) => {
   await page.goto("/pipeline/?demo=1");
   await expect(page.getByRole("tab", { name: "Active (13)" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Placed (2)" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Placed (3)" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Closed (3)" })).toBeVisible();
 
   await card(page, "Copperpine").getByRole("button", { name: /to another stage$/ }).click();

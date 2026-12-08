@@ -13,6 +13,7 @@ import {
   type Contact,
   type Interview,
   type InterviewRound,
+  type OnboardingTask,
   type Opportunity,
   type ResumeVersion,
   type Stage,
@@ -20,6 +21,9 @@ import {
 } from "@/lib/schema";
 import { planMerge, type ImportInput, type MergePlan, type MergeSummary } from "@/lib/merge";
 import { createMemoryDocumentStore, type DocumentStore } from "./storage";
+import { generateChecklist, type NewTask, type StartDetails } from "@/lib/onboarding/checklist";
+import { assertNotSensitive } from "@/lib/onboarding/sensitive";
+import { compChanged } from "@/lib/offers";
 
 /**
  * The repository is the single read/write path for C³ data. It keeps the
@@ -60,6 +64,7 @@ export function createEmptyDocument(now: string = nowIso()): C3Document {
     interviews: [],
     contacts: [],
     resumeVersions: [],
+    onboardingTasks: [],
   };
 }
 
@@ -80,6 +85,7 @@ export type NewEventInput = Omit<C3Event, Timestamps> & {
 };
 
 export type NewInterviewInput = Omit<Interview, Timestamps>;
+export type OnboardingTaskPatch = Partial<Omit<OnboardingTask, Timestamps | "opportunityId">>;
 export type NewContactInput = Omit<Contact, Timestamps>;
 export type NewResumeInput = Omit<ResumeVersion, Timestamps>;
 
@@ -249,6 +255,7 @@ export class Repository {
   }
 
   updateOpportunity(id: string, patch: OpportunityPatch): Opportunity {
+    assertNotSensitive(patch.notes);
     return this.patchOpportunity(id, (o) => ({ ...o, ...patch }));
   }
 
@@ -277,8 +284,13 @@ export class Repository {
     }));
   }
 
+  /** Saves comp. A save that changes any comp field keeps the previous version, for "What changed?". */
   setComp(id: string, comp: CompPackage | undefined): Opportunity {
-    return this.patchOpportunity(id, (o) => ({ ...o, comp }));
+    return this.patchOpportunity(id, (o) =>
+      compChanged(o.comp, comp)
+        ? { ...o, comp, compHistory: [...(o.compHistory ?? []), { id: newId(), at: nowIso(), previous: o.comp ?? null }] }
+        : { ...o, comp },
+    );
   }
 
   setRounds(id: string, rounds: InterviewRound[]): Opportunity {
@@ -292,7 +304,65 @@ export class Repository {
       opportunities: doc.opportunities.filter((o) => o.id !== id),
       events: doc.events.filter((e) => e.opportunityId !== id),
       interviews: doc.interviews.filter((i) => i.opportunityId !== id),
+      onboardingTasks: doc.onboardingTasks.filter((t) => t.opportunityId !== id),
     });
+  }
+
+  // -- onboarding -------------------------------------------------------------
+
+  /**
+   * Accept an offer in one save: move to Offer Accepted, record the start
+   * details, and generate the checklist from what the opportunity already has.
+   */
+  acceptOffer(id: string, details: StartDetails, now: Date = new Date()): { opportunity: Opportunity; tasks: OnboardingTask[]; carriedOver: string[] } {
+    const doc = this.doc;
+    const opp = doc.opportunities.find((o) => o.id === id);
+    if (!opp) throw new Error("That opportunity no longer exists.");
+    if (!doc.workspace.stageConfig.stages.some((s) => s.id === STAGE_IDS.offerAccepted)) throw new Error("The Offer Accepted stage is missing. Restore it in Settings.");
+    assertNotSensitive(details.portalUrl);
+    const { tasks: fresh, info } = generateChecklist(doc, opp, details, now);
+    const stamp = now.toISOString();
+    const tasks = fresh.map((t) => ({ ...t, id: newId(), createdAt: stamp, updatedAt: stamp }));
+    // Setting up onboarding later (from Onboarding or Converted) keeps the stage; otherwise this is the move to Offer Accepted.
+    const placed = doc.workspace.stageConfig.stages.find((s) => s.id === opp.stageId)?.group === "placed";
+    const stageId = placed ? opp.stageId : STAGE_IDS.offerAccepted;
+    const opportunity: Opportunity = { ...opp, stageId, closedReason: placed ? opp.closedReason : undefined, onboarding: info, updatedAt: stamp };
+    this.commit({
+      ...doc,
+      opportunities: doc.opportunities.map((o) => (o.id === id ? opportunity : o)),
+      onboardingTasks: [...doc.onboardingTasks, ...tasks],
+    });
+    return { opportunity, tasks, carriedOver: info.carriedOver };
+  }
+
+  addOnboardingTask(input: NewTask): OnboardingTask {
+    const doc = this.doc;
+    if (!doc.opportunities.some((o) => o.id === input.opportunityId)) throw new Error("That opportunity no longer exists.");
+    assertNotSensitive(input.notes, input.portalUrl);
+    const now = nowIso();
+    const task: OnboardingTask = { ...input, id: newId(), createdAt: now, updatedAt: now };
+    this.commit({ ...doc, onboardingTasks: [...doc.onboardingTasks, task] });
+    return task;
+  }
+
+  updateOnboardingTask(id: string, patch: OnboardingTaskPatch): OnboardingTask {
+    const doc = this.doc;
+    const current = doc.onboardingTasks.find((t) => t.id === id);
+    if (!current) throw new Error("That task no longer exists.");
+    assertNotSensitive(patch.notes, patch.portalUrl);
+    const updated = { ...current, ...patch, id, updatedAt: nowIso() };
+    this.commit({ ...doc, onboardingTasks: doc.onboardingTasks.map((t) => (t.id === id ? updated : t)) });
+    return updated;
+  }
+
+  /** Record an agreement as signed (and done) on `date`, YYYY-MM-DD. */
+  markSigned(id: string, date: string): OnboardingTask {
+    return this.updateOnboardingTask(id, { signedDate: date, status: "Done" });
+  }
+
+  deleteOnboardingTask(id: string): void {
+    const doc = this.doc;
+    this.commit({ ...doc, onboardingTasks: doc.onboardingTasks.filter((t) => t.id !== id) });
   }
 
   // -- events -----------------------------------------------------------------
@@ -327,6 +397,7 @@ export class Repository {
   }
 
   updateInterview(id: string, patch: Partial<NewInterviewInput>): void {
+    assertNotSensitive(patch.debrief?.notes, patch.prepNotes);
     const doc = this.doc;
     this.commit({
       ...doc,

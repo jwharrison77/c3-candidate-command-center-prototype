@@ -154,7 +154,7 @@ describe("repository merge", () => {
     const summary = repo.mergeImport(parse(hdSupply));
     expect(summary.newOpportunities).toHaveLength(1);
     const state = new Repository(store).getState();
-    expect(state.status === "ready" && state.doc.opportunities).toHaveLength(19);
+    expect(state.status === "ready" && state.doc.opportunities).toHaveLength(20);
   });
 });
 

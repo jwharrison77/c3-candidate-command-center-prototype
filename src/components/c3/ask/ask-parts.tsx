@@ -57,6 +57,9 @@ export function CitationChips({ citations, onNavigate }: { citations: Citation[]
 }
 
 const TOOL_LABELS: Record<string, string> = {
+  explain_offer_change: "Worded the change from C3's diff",
+  benefits_explainer: "Explained your benefits summary",
+  interview_debrief: "Summarized your interview notes",
   search_opportunities: "Searched your opportunities",
   get_opportunity: "Read an opportunity",
   list_events: "Read your activity",
@@ -196,7 +199,7 @@ export function AssistantMessage({ turn, logId, onNavigate }: { turn: AssistantT
       <CitationChips citations={turn.citations} onNavigate={onNavigate} />
       {turn.ops.length ? <ApprovalCard ops={turn.ops} onOutcome={outcome} /> : null}
       {turn.reports.map((r, i) => (
-        <ReportView key={i} report={r} onPin={() => announce(pin(r.spec) ? "Pinned to Today" : "You can pin up to 4 reports. Unpin one on Today first.")} />
+        <ReportView key={i} report={r} onPin={r.spec ? () => announce(pin(r.spec!) ? "Pinned to Today" : "You can pin up to 4 reports. Unpin one on Today first.") : undefined} />
       ))}
       {turn.brief ? <PrepBriefCard brief={turn.brief} onOutcome={outcome} /> : null}
       <WhyDisclosure tools={turn.toolCalls} records={turn.records} />
