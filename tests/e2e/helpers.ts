@@ -36,6 +36,22 @@ export const card = (page: Page, company: string) =>
 
 export const column = (page: Page, stageId: string) => page.locator(`section[data-stage-id="${stageId}"]`);
 
+/**
+ * Click Open Full Page in the opportunity sheet and wait until the detail page
+ * has replaced it. The link is a client-side navigation and the sheet has its
+ * own details form, so until the sheet is gone a "Next Move" or "Location"
+ * locator could match the sheet's field instead of the page's. Returns the
+ * page's main landmark: scope form locators to it.
+ */
+export async function openFullPage(page: Page) {
+  await page.getByRole("dialog").getByRole("link", { name: "Open Full Page" }).click();
+  await expect(page).toHaveURL(/\/opportunity\//);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+  return main;
+}
+
 /** Fails unless the focused element shows a visible focus indicator. */
 export async function expectVisibleFocus(page: Page) {
   const info = await page.evaluate(() => {

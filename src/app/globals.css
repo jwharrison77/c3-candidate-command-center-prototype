@@ -54,6 +54,8 @@
   --color-me-fg: var(--me-fg);
   --color-them-bg: var(--them-bg);
   --color-them-fg: var(--them-fg);
+  --color-none-bg: var(--none-bg);
+  --color-none-fg: var(--none-fg);
   --color-stale-bg: var(--stale-bg);
   --color-stale-fg: var(--stale-fg);
   --color-hold-bg: var(--hold-bg);
@@ -133,6 +135,8 @@
   --me-fg: #6e420a;
   --them-bg: #e2ecfa;
   --them-fg: #1b4785;
+  --none-bg: #ebedf0;
+  --none-fg: #454c59;
   --stale-bg: #fbe5e7;
   --stale-fg: #8a2530;
   --hold-bg: #e5e9f0;
@@ -190,6 +194,8 @@
   --me-fg: #f5cf8c;
   --them-bg: #13294b;
   --them-fg: #b9d3f5;
+  --none-bg: #2a2f38;
+  --none-fg: #c9ced6;
   --stale-bg: #3f161b;
   --stale-fg: #f5bdc2;
   --hold-bg: #232f45;

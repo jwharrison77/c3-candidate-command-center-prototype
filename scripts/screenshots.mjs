@@ -1,5 +1,5 @@
 // Captures Today, Pipeline and Opportunity detail (demo data) in light and dark
-// themes, plus the v2 onboarding, offer, debrief and Reports views, into docs/screenshots/. Needs the static server: node scripts/serve-out.mjs 4321
+// themes, plus the v2 onboarding, offer, debrief and Reports views and the Next Move and Possible Duplicates views, into docs/screenshots/. Needs the static server: node scripts/serve-out.mjs 4321
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
@@ -82,6 +82,39 @@ for (const scheme of ["light", "dark"]) {
   await page.getByRole("heading", { level: 1, name: "Reports" }).waitFor();
   await page.waitForTimeout(800);
   await page.screenshot({ path: "docs/screenshots/v2-reports.png", fullPage: true });
+  await page.close();
+}
+
+// Next Move on a Rejected card, and Possible Duplicates in the Add to My Data preview (both themes).
+for (const scheme of ["light", "dark"]) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: scheme, timezoneId: "America/New_York" });
+  await page.goto(`${base}/pipeline/?demo=1`);
+  await page.getByRole("tab", { name: /Closed/ }).click();
+  const rejected = page.locator('section[data-stage-id="rejected"]');
+  await rejected.locator("article").first().waitFor();
+  await page.waitForTimeout(300);
+  await rejected.screenshot({ path: `docs/screenshots/next-move-rejected-${scheme}.png` });
+
+  await page.goto(`${base}/settings/?demo=1`);
+  await page.getByLabel("Or Paste JSON").fill(
+    JSON.stringify({
+      schemaVersion: 1,
+      kind: "c3-additions",
+      opportunities: [
+        {
+          company: "Quillfeather Health",
+          roleTitle: "Lead PM",
+          stageId: "interviewing",
+          events: [{ type: "email", channel: "Email", date: "2026-12-09T10:00:00-05:00", summary: "Recruiter sent next steps" }],
+        },
+      ],
+    }),
+  );
+  await page.getByRole("button", { name: "Review Import" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByRole("heading", { name: "Possible Duplicates" }).waitFor();
+  await page.waitForTimeout(500);
+  await dialog.screenshot({ path: `docs/screenshots/import-possible-duplicates-${scheme}.png` });
   await page.close();
 }
 await browser.close();

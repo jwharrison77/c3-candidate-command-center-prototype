@@ -6,6 +6,8 @@
 
 export const STORAGE_KEYS = {
   document: "c3.document.v1",
+  /** localStorage: one-time data migrations already saved into the document. Not part of the backup. */
+  migrations: "c3.migrations.v1",
   prefs: "c3.prefs.v1",
   /** sessionStorage: survives reloads in this tab only, so demo mode sticks while you click around. */
   demoSession: "c3.demo",
@@ -27,6 +29,9 @@ export interface DocumentStore {
   /** Returns the raw stored string, or null if nothing is stored yet. */
   readRaw(): string | null;
   writeRaw(value: string): void;
+  /** Whether a one-time migration has already been saved into the stored document. */
+  hasMigration(name: string): boolean;
+  markMigration(name: string): void;
 }
 
 function safeLocalStorage(): Storage | null {
@@ -45,6 +50,15 @@ function safeSessionStorage(): Storage | null {
   }
 }
 
+function readMigrations(): string[] {
+  try {
+    const parsed = JSON.parse(safeLocalStorage()?.getItem(STORAGE_KEYS.migrations) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 export function createLocalDocumentStore(key: string = STORAGE_KEYS.document): DocumentStore {
   return {
     kind: "local",
@@ -54,17 +68,27 @@ export function createLocalDocumentStore(key: string = STORAGE_KEYS.document): D
       if (!ls) throw new Error("Browser storage is unavailable, so changes can't be saved.");
       ls.setItem(key, value);
     },
+    hasMigration: (name) => readMigrations().includes(name),
+    markMigration: (name) => {
+      const done = readMigrations();
+      if (!done.includes(name)) safeLocalStorage()?.setItem(STORAGE_KEYS.migrations, JSON.stringify([...done, name]));
+    },
   };
 }
 
 /** In-memory store used by demo mode. Never writes to Web Storage. */
 export function createMemoryDocumentStore(initial: string | null = null): DocumentStore {
   let value = initial;
+  const migrations = new Set<string>();
   return {
     kind: "memory",
     readRaw: () => value,
     writeRaw: (next) => {
       value = next;
+    },
+    hasMigration: (name) => migrations.has(name),
+    markMigration: (name) => {
+      migrations.add(name);
     },
   };
 }

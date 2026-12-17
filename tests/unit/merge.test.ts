@@ -68,7 +68,8 @@ describe("planMerge", () => {
     expect(opp.contactIds).toEqual([doc.contacts[0].id]);
     expect(opp.resumeVersionId).toBe(doc.resumeVersions[0].id);
     expect(opp.closedReason).toBe("Other");
-    expect(opp.ballInCourt).toBe("them");
+    // A card imported straight into Closed has nothing pending.
+    expect(opp.ballInCourt).toBe("none");
     expect(opp.interviewRounds.map((r) => r.name)).toEqual(base.workspace.settings.defaultRounds);
     expect(doc.events.every((e) => e.opportunityId === opp.id)).toBe(true);
     const interview = doc.interviews[0];

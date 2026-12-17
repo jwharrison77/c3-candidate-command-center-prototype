@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { STAGE_IDS, type C3Document, type OnboardingTask } from "../../src/lib/schema";
-import { liveRegion, readStoredDoc, seedDoc, seedLocal, tabUntilFocused } from "./helpers";
+import { liveRegion, openFullPage, readStoredDoc, seedDoc, seedLocal, tabUntilFocused } from "./helpers";
 
 /**
  * Ask C3 v2: onboarding, pre-checks, offers, benefits, debriefs and reports.
@@ -99,8 +99,8 @@ async function openMoveMenu(page: Page) {
 async function openInDemo(page: Page, company: string) {
   await page.goto("/pipeline/?demo=1");
   await page.locator("h3 button", { hasText: company }).click();
-  await page.getByRole("link", { name: "Open Full Page" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: new RegExp(company) })).toBeVisible();
+  const main = await openFullPage(page);
+  await expect(main.getByRole("heading", { level: 1, name: new RegExp(company) })).toBeVisible();
 }
 
 const startDialog = (page: Page) => page.getByRole("dialog", { name: /Set up onboarding for/ });

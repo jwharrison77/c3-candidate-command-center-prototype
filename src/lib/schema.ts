@@ -37,7 +37,11 @@ const baseRecord = {
 export const WORKSPACE_TYPES = ["candidate", "agency"] as const;
 export const SOURCES = ["LinkedIn", "Email", "ATS", "Referral", "Direct", "Other"] as const;
 export const WORK_MODES = ["Remote", "Hybrid", "Onsite"] as const;
-export const BALL_IN_COURT = ["me", "them"] as const;
+/**
+ * Next Move (stored as `ballInCourt` so older backups keep loading): whose step
+ * it is. "none" means nothing is pending, usually because the card is closed.
+ */
+export const BALL_IN_COURT = ["me", "them", "none"] as const;
 export const CLOSED_REASONS = ["Withdrew", "Ghosted", "Role filled", "Other"] as const;
 export const ROUND_STATUSES = ["upcoming", "done", "skipped"] as const;
 export const RATE_TYPES = ["salary", "hourly", "contract"] as const;
@@ -68,6 +72,12 @@ export const STAGE_GROUPS = ["prospecting", "active", "placed", "closed"] as con
 export type Source = (typeof SOURCES)[number];
 export type WorkMode = (typeof WORK_MODES)[number];
 export type BallInCourt = (typeof BALL_IN_COURT)[number];
+/** The one place Next Move values get their visible labels. */
+export const NEXT_MOVE_LABELS: Record<BallInCourt, string> = {
+  me: "Your Move",
+  them: "Waiting on Them",
+  none: "No Action Needed",
+};
 export type ClosedReason = (typeof CLOSED_REASONS)[number];
 export type RoundStatus = (typeof ROUND_STATUSES)[number];
 export type RateType = (typeof RATE_TYPES)[number];
@@ -448,6 +458,34 @@ export function migrateDocument(data: unknown): unknown {
   const d = data as Record<string, unknown>;
   if (d.schemaVersion === 1) return { ...d, schemaVersion: 2, onboardingTasks: [] };
   return data;
+}
+
+/** Name of the one-time Next Move migration, as recorded by the document store. */
+export const NEXT_MOVE_MIGRATION = "next-move-none";
+
+/**
+ * Next Move gained "none" (No Action Needed). Documents saved before then
+ * still say "me" or "them" on closed cards: set those to "none". Idempotent,
+ * and it never touches cards outside the Closed group. It runs once per
+ * stored document (the repository records that it ran), so a value the
+ * person later sets by hand on a closed card sticks.
+ */
+export function closeOutNextMove(doc: C3Document): C3Document {
+  const closed = new Set(doc.workspace.stageConfig.stages.filter((s) => s.group === "closed").map((s) => s.id));
+  if (!doc.opportunities.some((o) => closed.has(o.stageId) && o.ballInCourt !== "none")) return doc;
+  return {
+    ...doc,
+    opportunities: doc.opportunities.map((o) => (closed.has(o.stageId) && o.ballInCourt !== "none" ? { ...o, ballInCourt: "none" as const } : o)),
+  };
+}
+
+/**
+ * True for a backup saved before Next Move had "none": it has closed cards
+ * but not one of its cards is "none". Used when restoring a backup file,
+ * which carries no record of the migration.
+ */
+export function predatesNextMoveNone(doc: C3Document): boolean {
+  return !doc.opportunities.some((o) => o.ballInCourt === "none");
 }
 
 export function validateDocument(input: unknown): ParseResult {

@@ -1,6 +1,6 @@
 import { addDays, differenceInCalendarDays, format, startOfDay } from "date-fns";
 import { daysQuiet, isOpen, isStale, parseDue, resumeStats, stageGroupOf } from "@/lib/derive";
-import { STAGE_IDS, type C3Document, type Opportunity } from "@/lib/schema";
+import { NEXT_MOVE_LABELS, STAGE_IDS, type C3Document, type Opportunity } from "@/lib/schema";
 import type { Op } from "@/lib/ai/tools/write";
 
 /**
@@ -77,17 +77,17 @@ export function runAudit(doc: C3Document, now: Date): AuditIssue[] {
 
   for (const o of open) {
     const name = o.company;
-    // 1. Your move, but no next step written down.
+    // 1. Your move, but no next step written down. ("none" cards are never flagged here or as stale.)
     if (o.ballInCourt === "me" && !o.onHold && !o.nextAction?.trim()) {
       issues.push({
         id: `no-next-action:${o.id}`,
         rule: "no-next-action",
         severity: "medium",
         title: `${name}: your move, with no next step`,
-        why: "The ball is in your court, but no next action is set, so it won't show a due date anywhere.",
+        why: "It's your move, but no next action is set, so it won't show a due date anywhere.",
         opportunityId: o.id,
         fix: { kind: "proposal", label: "Set a Next Action", ops: [{ kind: "set_next_action", opportunityId: o.id, nextAction: `Reply to ${name}`, due: ymd(addDays(today, 1)) }] },
-        evidence: ["Ball in court: Your Move", "Next action: none"],
+        evidence: [`Next Move: ${NEXT_MOVE_LABELS.me}`, "Next action: none"],
       });
     }
     // 2. Next action past its due date.
@@ -123,7 +123,7 @@ export function runAudit(doc: C3Document, now: Date): AuditIssue[] {
           ],
         },
         draftable: true,
-        evidence: ["Ball in court: Waiting on Them", `Days without activity: ${quiet}`, `Threshold: ${doc.workspace.settings.staleAfterDays} days`],
+        evidence: [`Next Move: ${NEXT_MOVE_LABELS.them}`, `Days without activity: ${quiet}`, `Threshold: ${doc.workspace.settings.staleAfterDays} days`],
       });
     }
     // 5. Applied or later, but which resume went out isn't recorded.

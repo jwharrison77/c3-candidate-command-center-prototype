@@ -6,12 +6,15 @@ import { Field, NativeSelect, TextArea, TextInput } from "@/components/c3/field"
 import {
   EVENT_TYPE_LABELS,
   defaultBallForEvent,
+  defaultNextMoveForStage,
   localInputToIsoWithOffset,
   toDateTimeInputValue,
 } from "@/lib/derive";
 import {
+  BALL_IN_COURT,
   CLOSED_REASONS,
   EVENT_TYPES,
+  NEXT_MOVE_LABELS,
   INTERVIEW_FORMATS,
   SOURCES,
   STAGE_GROUPS,
@@ -81,6 +84,7 @@ export function NewOpportunityForm({
   defaultStageId?: string;
 }) {
   const { guard } = useActions();
+  const doc = useDoc();
   const [company, setCompany] = useState("");
   const [roleTitle, setRoleTitle] = useState("");
   const [stageId, setStageId] = useState(defaultStageId);
@@ -89,7 +93,9 @@ export function NewOpportunityForm({
   const [jobUrl, setJobUrl] = useState("");
   const [location, setLocation] = useState("");
   const [workMode, setWorkMode] = useState<WorkMode | "">("");
-  const [ballInCourt, setBall] = useState<BallInCourt>(stageId === STAGE_IDS.applied ? "them" : "me");
+  // Default Next Move follows the stage until the person picks one.
+  const [chosenBall, setBall] = useState<BallInCourt | null>(null);
+  const ballInCourt = chosenBall ?? defaultNextMoveForStage(doc, stageId);
   const [nextAction, setNextAction] = useState("");
   const [nextActionDue, setNextActionDue] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -171,11 +177,14 @@ export function NewOpportunityForm({
       <details className="rounded-md border p-3 [&_summary]:cursor-pointer">
         <summary className="text-sm font-medium">More details (optional)</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <Field label="Ball in Court">
+          <Field label="Next Move">
             {(p) => (
               <NativeSelect {...p} value={ballInCourt} onChange={(e) => setBall(e.target.value as BallInCourt)}>
-                <option value="me">Your Move</option>
-                <option value="them">Waiting on Them</option>
+                {BALL_IN_COURT.map((v) => (
+                  <option key={v} value={v}>
+                    {NEXT_MOVE_LABELS[v]}
+                  </option>
+                ))}
               </NativeSelect>
             )}
           </Field>
@@ -290,7 +299,7 @@ export function EventForm({
             </NativeSelect>
           )}
         </Field>
-        <Field label="Ball in Court After This" hint="Set automatically from the event type. Change it if needed.">
+        <Field label="Next Move After This" hint="Set automatically from the event type. Change it if needed.">
           {(p) => (
             <NativeSelect
               {...p}
@@ -301,8 +310,11 @@ export function EventForm({
               }}
             >
               <option value="">No change</option>
-              <option value="me">Your Move</option>
-              <option value="them">Waiting on Them</option>
+              {BALL_IN_COURT.map((v) => (
+                <option key={v} value={v}>
+                  {NEXT_MOVE_LABELS[v]}
+                </option>
+              ))}
             </NativeSelect>
           )}
         </Field>

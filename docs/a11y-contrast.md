@@ -18,8 +18,9 @@ Automated axe checks (`tests/e2e/a11y.spec.ts`) re-verify rendered contrast on e
 | Muted text on card | `#4a5770` (muted-foreground) | `#ffffff` (card) | 7.27:1 | 4.5:1 | Pass | Card metadata (source, rounds, dates) |
 | Muted text on surface | `#4a5770` (muted-foreground) | `#e8ecf2` (surface) | 6.13:1 | 4.5:1 | Pass | Column counts, sidebar text |
 | Muted text on muted | `#4a5770` (muted-foreground) | `#e8ecf2` (muted) | 6.13:1 | 4.5:1 | Pass | Text on hovered/selected rows |
-| Badge: Your move | `#6e420a` (me-fg) | `#fbefd9` (me-bg) | 7.54:1 | 4.5:1 | Pass | Ball in court = me |
-| Badge: Waiting on them | `#1b4785` (them-fg) | `#e2ecfa` (them-bg) | 7.70:1 | 4.5:1 | Pass | Ball in court = them |
+| Badge: Your move | `#6e420a` (me-fg) | `#fbefd9` (me-bg) | 7.54:1 | 4.5:1 | Pass | Next Move = me |
+| Badge: Waiting on them | `#1b4785` (them-fg) | `#e2ecfa` (them-bg) | 7.70:1 | 4.5:1 | Pass | Next Move = them |
+| Badge: No action needed | `#454c59` (none-fg) | `#ebedf0` (none-bg) | 7.36:1 | 4.5:1 | Pass | Next Move = none (closed cards) |
 | Badge: N days quiet / Overdue | `#8a2530` (stale-fg) | `#fbe5e7` (stale-bg) | 7.31:1 | 4.5:1 | Pass | Freshness, overdue |
 | Badge: On hold | `#364462` (hold-fg) | `#e5e9f0` (hold-bg) | 7.98:1 | 4.5:1 | Pass | On hold flag |
 | Badge: celebration | `#0b5a50` (win-fg) | `#dcf2ee` (win-bg) | 6.93:1 | 4.5:1 | Pass | Interviewing/Offer celebration |
@@ -63,8 +64,9 @@ Automated axe checks (`tests/e2e/a11y.spec.ts`) re-verify rendered contrast on e
 | Muted text on card | `#a9b5c9` (muted-foreground) | `#15213a` (card) | 7.74:1 | 4.5:1 | Pass | Card metadata (source, rounds, dates) |
 | Muted text on surface | `#a9b5c9` (muted-foreground) | `#111c2f` (surface) | 8.24:1 | 4.5:1 | Pass | Column counts, sidebar text |
 | Muted text on muted | `#a9b5c9` (muted-foreground) | `#1f2d48` (muted) | 6.64:1 | 4.5:1 | Pass | Text on hovered/selected rows |
-| Badge: Your move | `#f5cf8c` (me-fg) | `#3b2a0c` (me-bg) | 9.32:1 | 4.5:1 | Pass | Ball in court = me |
-| Badge: Waiting on them | `#b9d3f5` (them-fg) | `#13294b` (them-bg) | 9.47:1 | 4.5:1 | Pass | Ball in court = them |
+| Badge: Your move | `#f5cf8c` (me-fg) | `#3b2a0c` (me-bg) | 9.32:1 | 4.5:1 | Pass | Next Move = me |
+| Badge: Waiting on them | `#b9d3f5` (them-fg) | `#13294b` (them-bg) | 9.47:1 | 4.5:1 | Pass | Next Move = them |
+| Badge: No action needed | `#c9ced6` (none-fg) | `#2a2f38` (none-bg) | 8.50:1 | 4.5:1 | Pass | Next Move = none (closed cards) |
 | Badge: N days quiet / Overdue | `#f5bdc2` (stale-fg) | `#3f161b` (stale-bg) | 9.64:1 | 4.5:1 | Pass | Freshness, overdue |
 | Badge: On hold | `#cad2df` (hold-fg) | `#232f45` (hold-bg) | 8.82:1 | 4.5:1 | Pass | On hold flag |
 | Badge: celebration | `#a3e5da` (win-fg) | `#0b3330` (win-bg) | 9.66:1 | 4.5:1 | Pass | Interviewing/Offer celebration |

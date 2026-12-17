@@ -112,10 +112,10 @@ Today is ${format(now, "EEEE, MMMM d, yyyy")}. My time zone is ${zone} (UTC offs
 
 ## Rules
 1. Only include facts that appear in what I paste. Don't guess. Leave out any field you don't know.
-2. Record each opportunity once. If it's one I already track (listed below), use exactly the same company and roleTitle, so C3 adds the new activity to it instead of creating a duplicate.
+2. Record each opportunity once. If it's one I already track (listed below), use exactly the same company and roleTitle, including any text in parentheses, so C3 adds the new activity to it instead of creating a duplicate.
 3. Put each message, call or update in "events", oldest first, with a one sentence summary. Use the time it happened as the date.
 4. Put past and scheduled interviews in "interviews" with the full date, time and UTC offset. "round" must match one of the opportunity's interviewRounds names.
-5. ballInCourt is "me" when I need to act next and "them" when I'm waiting.
+5. ballInCourt is the Next Move: "me" (Your Move) when I need to act next, "them" (Waiting on Them) when I'm waiting, and "none" (No Action Needed) when nothing is pending, usually because it's rejected or closed.
 6. Never include passwords, ID numbers, dates of birth, home addresses or similar sensitive details.
 7. Dates use ISO 8601: "2026-12-04" for a day, "2026-12-04T14:30:00-05:00" for a moment.
 8. Use short refs ("c1", "r1") to link opportunities to contacts and resume versions. Don't invent ids.
@@ -130,7 +130,7 @@ ${tracked}
 ## Allowed values
 - source: ${list(SOURCES)}
 - workMode: ${list(WORK_MODES)}
-- ballInCourt: ${list(BALL_IN_COURT)}
+- ballInCourt (Next Move): ${list(BALL_IN_COURT)}
 - closedReason (only when stageId is "${STAGE_IDS.closed}"): ${list(CLOSED_REASONS)}
 - event type: ${list(EVENT_TYPES)}
 - interview format: ${list(INTERVIEW_FORMATS)} (use Zoom for any video call)
