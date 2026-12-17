@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { card, column, liveRegion, readStoredDoc, seedDoc, seedLocal } from "./helpers";
+import { card, column, liveRegion, openFullPage, readStoredDoc, seedDoc, seedLocal } from "./helpers";
 import type { C3Document } from "../../src/lib/schema";
 
 /**
@@ -91,15 +91,18 @@ test.describe("moves", () => {
   test("the Next Move select offers all three values and keeps a hand-set value", async ({ page }) => {
     await closedTab(page);
     await card(page, "Juniper").locator("h3 button").click();
-    await page.getByRole("dialog").getByRole("link", { name: "Open full page" }).click();
-    const select = page.getByLabel("Next Move", { exact: true });
+    const main = await openFullPage(page);
+    const select = main.getByLabel("Next Move", { exact: true });
     await expect(select).toHaveValue("none");
     await expect(select.locator("option")).toHaveText(["Your Move", "Waiting on Them", "No Action Needed"]);
     await select.selectOption("them");
-    await page.getByRole("button", { name: "Save Changes" }).click();
+    await expect(select).toHaveValue("them");
+    const save = main.getByRole("button", { name: "Save Changes" });
+    await expect(save).toBeEnabled();
+    await save.click();
     await expect(liveRegion(page)).toHaveText("Saved changes to Juniper Ridge Energy");
     await page.reload();
-    await expect(page.getByLabel("Next Move", { exact: true })).toHaveValue("them");
+    await expect(page.getByRole("main").getByLabel("Next Move", { exact: true })).toHaveValue("them");
   });
 });
 
@@ -111,11 +114,15 @@ test("stored data from before No Action Needed shows closed cards as No Action N
   await expect(card(page, "Kestrel").getByText("No Action Needed")).toBeVisible();
   // Set it back by hand; after the save the migration is recorded, so a reload keeps the choice.
   await card(page, "Kestrel").locator("h3 button").click();
-  await page.getByRole("dialog").getByRole("link", { name: "Open full page" }).click();
-  await page.getByLabel("Next Move", { exact: true }).selectOption("them");
-  await page.getByRole("button", { name: "Save Changes" }).click();
+  const main = await openFullPage(page);
+  const select = main.getByLabel("Next Move", { exact: true });
+  await select.selectOption("them");
+  await expect(select).toHaveValue("them");
+  const save = main.getByRole("button", { name: "Save Changes" });
+  await expect(save).toBeEnabled();
+  await save.click();
   await expect(liveRegion(page)).toHaveText("Saved changes to Kestrel Bay Foods");
   await page.reload();
-  await expect(page.getByLabel("Next Move", { exact: true })).toHaveValue("them");
+  await expect(page.getByRole("main").getByLabel("Next Move", { exact: true })).toHaveValue("them");
   expect((await stored(page, "Brightmoor")).ballInCourt).toBe("none");
 });
