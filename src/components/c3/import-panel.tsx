@@ -128,7 +128,7 @@ export function ImportPanel() {
     if (!pending || !repo) return;
     try {
       if (pending.kind === "replace") {
-        repo.replaceDocument(pending.doc);
+        repo.restoreBackup(pending.doc);
         announce(`Imported ${pending.doc.opportunities.length} opportunities.`);
       } else {
         const summary = repo.mergeImport(pending.input, pending.resolutions);

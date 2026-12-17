@@ -456,31 +456,36 @@ export function parseDocumentJson(raw: string): ParseResult {
 export function migrateDocument(data: unknown): unknown {
   if (!data || typeof data !== "object" || Array.isArray(data)) return data;
   const d = data as Record<string, unknown>;
-  const versioned = d.schemaVersion === 1 ? { ...d, schemaVersion: 2, onboardingTasks: [] } : d;
-  return migrateNextMove(versioned);
+  if (d.schemaVersion === 1) return { ...d, schemaVersion: 2, onboardingTasks: [] };
+  return data;
+}
+
+/** Name of the one-time Next Move migration, as recorded by the document store. */
+export const NEXT_MOVE_MIGRATION = "next-move-none";
+
+/**
+ * Next Move gained "none" (No Action Needed). Documents saved before then
+ * still say "me" or "them" on closed cards: set those to "none". Idempotent,
+ * and it never touches cards outside the Closed group. It runs once per
+ * stored document (the repository records that it ran), so a value the
+ * person later sets by hand on a closed card sticks.
+ */
+export function closeOutNextMove(doc: C3Document): C3Document {
+  const closed = new Set(doc.workspace.stageConfig.stages.filter((s) => s.group === "closed").map((s) => s.id));
+  if (!doc.opportunities.some((o) => closed.has(o.stageId) && o.ballInCourt !== "none")) return doc;
+  return {
+    ...doc,
+    opportunities: doc.opportunities.map((o) => (closed.has(o.stageId) && o.ballInCourt !== "none" ? { ...o, ballInCourt: "none" as const } : o)),
+  };
 }
 
 /**
- * Next Move gained "none" (No Action Needed). Documents written before then
- * have no "none" anywhere, so their closed cards still say "me" or "them":
- * set those to "none". Once any card is "none" the document is current and
- * this leaves it alone, so a value the person later changes by hand sticks.
- * Idempotent, and it never touches cards outside the Closed group.
+ * True for a backup saved before Next Move had "none": it has closed cards
+ * but not one of its cards is "none". Used when restoring a backup file,
+ * which carries no record of the migration.
  */
-function migrateNextMove(d: Record<string, unknown>): Record<string, unknown> {
-  const opps = d.opportunities;
-  const stages = (d.workspace as { stageConfig?: { stages?: unknown } } | undefined)?.stageConfig?.stages;
-  if (!Array.isArray(opps) || !Array.isArray(stages)) return d;
-  const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object";
-  if (opps.some((o) => record(o) && o.ballInCourt === "none")) return d;
-  const closed = new Set(stages.filter((s) => record(s) && s.group === "closed").map((s) => (s as { id: unknown }).id));
-  let changed = false;
-  const next = opps.map((o) => {
-    if (!record(o) || !closed.has(o.stageId) || o.ballInCourt === "none") return o;
-    changed = true;
-    return { ...o, ballInCourt: "none" };
-  });
-  return changed ? { ...d, opportunities: next } : d;
+export function predatesNextMoveNone(doc: C3Document): boolean {
+  return !doc.opportunities.some((o) => o.ballInCourt === "none");
 }
 
 export function validateDocument(input: unknown): ParseResult {

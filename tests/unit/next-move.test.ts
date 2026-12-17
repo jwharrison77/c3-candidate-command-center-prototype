@@ -4,7 +4,7 @@ import { runAudit } from "@/lib/ai/audit";
 import { WRITE_INPUTS, describeOp, editFields } from "@/lib/ai/tools/write";
 import { computeToday, defaultBallForEvent, defaultNextMoveForStage, nextMoveAfterMove } from "@/lib/derive";
 import { precheck } from "@/lib/precheck";
-import { DEFAULT_STAGES, NEXT_MOVE_LABELS, STAGE_IDS, parseDocumentJson, type C3Document } from "@/lib/schema";
+import { DEFAULT_STAGES, NEXT_MOVE_LABELS, NEXT_MOVE_MIGRATION, STAGE_IDS, closeOutNextMove, type C3Document } from "@/lib/schema";
 import { buildSeed } from "@/lib/seed";
 import { Repository, createEmptyDocument } from "@/lib/store/repository";
 import { createMemoryDocumentStore } from "@/lib/store/storage";
@@ -52,13 +52,12 @@ describe("Next Move rules on stage changes", () => {
   it("can still be changed by hand after a move, and a reload keeps that choice", () => {
     const store = createMemoryDocumentStore(JSON.stringify(createEmptyDocument(NOW)));
     const repo = new Repository(store);
-    const a = repo.createOpportunity({ company: "Acme", roleTitle: "PM" });
-    const b = repo.createOpportunity({ company: "Beta", roleTitle: "PM" });
-    repo.moveOpportunity(a.id, STAGE_IDS.rejected);
-    repo.moveOpportunity(b.id, STAGE_IDS.rejected);
-    repo.updateOpportunity(b.id, { ballInCourt: "them" });
-    const reloaded = docOf(new Repository(store));
-    expect(reloaded.opportunities.find((o) => o.id === b.id)?.ballInCourt).toBe("them");
+    const only = repo.createOpportunity({ company: "Acme", roleTitle: "PM" });
+    repo.moveOpportunity(only.id, STAGE_IDS.rejected);
+    // The only No Action Needed card, set back by hand: nothing may flip it on reload.
+    repo.updateOpportunity(only.id, { ballInCourt: "them" });
+    expect(docOf(new Repository(store)).opportunities[0].ballInCourt).toBe("them");
+    expect(docOf(new Repository(store)).opportunities[0].ballInCourt).toBe("them");
   });
 
   it("defaults new cards by stage and rejection events to none", () => {
@@ -88,22 +87,58 @@ describe("Next Move migration on load", () => {
     return doc;
   }
 
-  it("sets closed cards to none and leaves everything else alone", () => {
-    const parsed = parseDocumentJson(JSON.stringify(legacyDoc()));
-    if (!parsed.ok) throw new Error(parsed.error);
-    const by = (c: string) => parsed.doc.opportunities.find((o) => o.company === c)?.ballInCourt;
+  it("sets closed cards to none on load and leaves everything else alone", () => {
+    const loaded = docOf(new Repository(createMemoryDocumentStore(JSON.stringify(legacyDoc()))));
+    const by = (c: string) => loaded.opportunities.find((o) => o.company === c)?.ballInCourt;
     expect(by("Rejecto")).toBe("none");
     expect(by("Closey")).toBe("none");
     expect(by("Open")).toBe("them");
     expect(by("Placed")).toBe("me");
+    expect(closeOutNextMove(loaded)).toBe(loaded); // idempotent: nothing left to change
   });
 
-  it("is idempotent: a second load changes nothing", () => {
+  it("is idempotent: a second load changes nothing, before or after a save", () => {
     const store = createMemoryDocumentStore(JSON.stringify(legacyDoc()));
     const first = docOf(new Repository(store));
-    const again = parseDocumentJson(JSON.stringify(first));
-    if (!again.ok) throw new Error(again.error);
-    expect(again.doc).toEqual(first);
+    expect(docOf(new Repository(store))).toEqual(first); // not saved yet: same result again
+    const repo = new Repository(store);
+    repo.updateSettings({ staleAfterDays: 6 }); // any save stores the migrated data and records it
+    expect(store.hasMigration(NEXT_MOVE_MIGRATION)).toBe(true);
+    const after = docOf(new Repository(store));
+    expect(after.opportunities).toEqual(first.opportunities);
+  });
+
+  it("runs once: after it's recorded, a closed card set by hand stays", () => {
+    const store = createMemoryDocumentStore(JSON.stringify(legacyDoc()));
+    const repo = new Repository(store);
+    const rejecto = docOf(repo).opportunities.find((o) => o.company === "Rejecto")!;
+    repo.updateOpportunity(rejecto.id, { ballInCourt: "them" });
+    const closey = docOf(repo).opportunities.find((o) => o.company === "Closey")!;
+    repo.updateOpportunity(closey.id, { ballInCourt: "me" });
+    const reloaded = docOf(new Repository(store));
+    expect(reloaded.opportunities.find((o) => o.company === "Rejecto")?.ballInCourt).toBe("them");
+    expect(reloaded.opportunities.find((o) => o.company === "Closey")?.ballInCourt).toBe("me");
+  });
+
+  it("does not run again inside an Ask C3 batch", () => {
+    const store = createMemoryDocumentStore(JSON.stringify(legacyDoc()));
+    const repo = new Repository(store);
+    const rejecto = docOf(repo).opportunities.find((o) => o.company === "Rejecto")!;
+    repo.updateOpportunity(rejecto.id, { ballInCourt: "me" });
+    const open = docOf(repo).opportunities.find((o) => o.company === "Open")!;
+    repo.batch((r) => r.updateOpportunity(open.id, { nextAction: "Follow up" }));
+    expect(docOf(repo).opportunities.find((o) => o.company === "Rejecto")?.ballInCourt).toBe("me");
+  });
+
+  it("restoring an old backup file closes out its closed cards; a current backup is kept as is", () => {
+    const repo = repoWith();
+    repo.restoreBackup(legacyDoc());
+    expect(docOf(repo).opportunities.find((o) => o.company === "Rejecto")?.ballInCourt).toBe("none");
+    const current = legacyDoc();
+    current.opportunities[0].ballInCourt = "none"; // Rejecto: this backup already knows "none"
+    current.opportunities[1].ballInCourt = "me"; // Closey: set by hand
+    repo.restoreBackup(current);
+    expect(docOf(repo).opportunities.find((o) => o.company === "Closey")?.ballInCourt).toBe("me");
   });
 });
 

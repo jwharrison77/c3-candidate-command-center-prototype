@@ -1,7 +1,10 @@
 import {
   DEFAULT_ROUND_NAMES,
   DEFAULT_STAGES,
+  NEXT_MOVE_MIGRATION,
   SCHEMA_VERSION,
+  closeOutNextMove,
+  predatesNextMoveNone,
   STAGE_IDS,
   parseDocumentJson,
   validateDocument,
@@ -35,6 +38,11 @@ import { compChanged } from "@/lib/offers";
 export type LoadState =
   | { status: "ready"; doc: C3Document }
   | { status: "corrupt"; raw: string; error: string };
+
+/** One-time migrations applied in memory on load, recorded by the store at the next save. */
+const LOAD_MIGRATIONS: { name: string; run: (doc: C3Document) => C3Document }[] = [
+  { name: NEXT_MOVE_MIGRATION, run: closeOutNextMove },
+];
 
 export function newId(): string {
   return crypto.randomUUID();
@@ -104,18 +112,40 @@ type Listener = () => void;
 export class Repository {
   private state: LoadState;
   private listeners = new Set<Listener>();
+  /** Migrations applied in memory and not yet saved. */
+  private pendingMigrations: string[] = [];
 
   constructor(private readonly store: DocumentStore) {
-    this.state = Repository.load(store);
+    this.state = this.loadAndMigrate();
   }
 
-  /** Read and validate stored data. Never writes: corrupt data stays untouched. */
+  /**
+   * Read and validate stored data. Never writes the document: corrupt data
+   * stays untouched, and one-time migrations run in memory until the next
+   * save, which records them so they never run again on that data.
+   */
   static load(store: DocumentStore): LoadState {
     const raw = store.readRaw();
     if (raw === null) return { status: "ready", doc: createEmptyDocument() };
     const parsed = parseDocumentJson(raw);
     if (parsed.ok) return { status: "ready", doc: parsed.doc };
     return { status: "corrupt", raw, error: parsed.error };
+  }
+
+  private loadAndMigrate(): LoadState {
+    const state = Repository.load(this.store);
+    this.pendingMigrations = [];
+    if (state.status !== "ready") return state;
+    let doc = state.doc;
+    for (const m of LOAD_MIGRATIONS) {
+      if (this.store.hasMigration(m.name)) continue;
+      const next = m.run(doc);
+      // Nothing to change: record it now, so later hand edits are never migrated.
+      if (next === doc) this.store.markMigration(m.name);
+      else this.pendingMigrations.push(m.name);
+      doc = next;
+    }
+    return { status: "ready", doc };
   }
 
   get storeKind() {
@@ -133,7 +163,7 @@ export class Repository {
 
   /** Re-read from the store, e.g. after another tab saved. */
   reload(): void {
-    this.state = Repository.load(this.store);
+    this.state = this.loadAndMigrate();
     this.emit();
   }
 
@@ -150,6 +180,8 @@ export class Repository {
 
   private commit(next: C3Document) {
     this.store.writeRaw(JSON.stringify(next));
+    for (const name of this.pendingMigrations) this.store.markMigration(name);
+    this.pendingMigrations = [];
     this.state = { status: "ready", doc: next };
     this.emit();
   }
@@ -180,7 +212,10 @@ export class Repository {
    */
   batch(fn: (staging: Repository) => void): { before: C3Document; after: C3Document } {
     const before = this.doc;
-    const staging = new Repository(createMemoryDocumentStore(JSON.stringify(before)));
+    // The staging copy is already-loaded data, so load migrations don't run on it again.
+    const stagingStore = createMemoryDocumentStore(JSON.stringify(before));
+    for (const m of LOAD_MIGRATIONS) stagingStore.markMigration(m.name);
+    const staging = new Repository(stagingStore);
     fn(staging);
     const result = staging.getState();
     if (result.status !== "ready") throw new Error("Those changes couldn't be applied. Nothing was changed.");
@@ -190,9 +225,17 @@ export class Repository {
     return { before, after: checked.doc };
   }
 
-  /** Replace everything (import or "start fresh"). Caller has validated `doc`. */
+  /** Replace everything (undo, demo reset or "start fresh"). Caller has validated `doc`. */
   replaceDocument(doc: C3Document): void {
     this.commit(doc);
+  }
+
+  /**
+   * Restore a backup file. A backup saved before Next Move had No Action
+   * Needed gets its closed cards set to it, as stored data does on load.
+   */
+  restoreBackup(doc: C3Document): void {
+    this.commit(predatesNextMoveNone(doc) ? closeOutNextMove(doc) : doc);
   }
 
   /** Preview a merge import against the current data without saving anything. */
