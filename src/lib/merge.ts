@@ -223,6 +223,13 @@ export interface MergeSummary {
   updatedOpportunities: { label: string; events: number; interviews: number }[];
   /** Matches with nothing new to add. */
   unchangedOpportunities: number;
+  /**
+   * Incoming opportunities that didn't match exactly but look like one already
+   * tracked (same company, one title contains the other once text in
+   * parentheses is set aside). Each is merged into the existing card unless
+   * the person chose "new" for its index in MergeOptions.resolutions.
+   */
+  possibleMatches: PossibleMatch[];
   newEvents: number;
   newInterviews: number;
   newContacts: number;
@@ -231,10 +238,58 @@ export interface MergeSummary {
   reusedResumes: number;
 }
 
+export interface PossibleMatch {
+  /** Position of the incoming opportunity in the import, the key for resolutions. */
+  index: number;
+  /** "Company: Role" of the incoming opportunity. */
+  incoming: string;
+  existingId: string;
+  existingLabel: string;
+  /** What this plan did with it. */
+  choice: MatchChoice;
+}
+
+/** "existing": add to the card already tracked. "new": create a separate card. */
+export type MatchChoice = "existing" | "new";
+export type MatchResolutions = Partial<Record<number, MatchChoice>>;
+
+export interface MergeOptions {
+  now?: string;
+  newId?: () => string;
+  /** Per possible match, by incoming index. Missing means "existing". */
+  resolutions?: MatchResolutions;
+}
+
 export type MergePlan = { ok: true; doc: C3Document; summary: MergeSummary } | { ok: false; error: string };
 
 const norm = (s: string | undefined) => (s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 const label = (o: { company: string; roleTitle: string }) => `${o.company}: ${o.roleTitle}`;
+
+/** A role title for loose comparison: parenthesized text dropped, punctuation to spaces. */
+function looseTitle(title: string): string {
+  return norm(title.replace(/\([^)]*\)/g, " ").replace(/[^\p{L}\p{N}]+/gu, " "));
+}
+
+/**
+ * True when two titles are probably the same role: once text in parentheses
+ * is set aside, one starts with or contains the other as whole words. So
+ * "Senior Product Manager" matches "Senior Product Manager, HR Tech (contract
+ * via Optomi)". Exact matches are handled before this is asked.
+ */
+export function titlesLookAlike(a: string, b: string): boolean {
+  const x = looseTitle(a);
+  const y = looseTitle(b);
+  if (!x || !y) return false;
+  return ` ${x} `.includes(` ${y} `) || ` ${y} `.includes(` ${x} `);
+}
+
+/** The first tracked opportunity at the same company whose title looks alike, if any. */
+export function findPossibleMatch<T extends { company: string; roleTitle: string }>(
+  tracked: readonly T[],
+  incoming: { company: string; roleTitle: string },
+): T | undefined {
+  return tracked.find((x) => norm(x.company) === norm(incoming.company) && titlesLookAlike(x.roleTitle, incoming.roleTitle));
+}
 
 /** Give an offset-less date-time the viewer's offset, as the schema requires one. */
 function withOffset(value: string): string {
@@ -247,11 +302,7 @@ const sameInstant = (a: string, b: string) => Date.parse(a) === Date.parse(b);
 /** Fill only the optional fields the existing opportunity leaves blank. */
 const FILLABLE = ["atsName", "jobUrl", "location", "workMode", "nextAction", "nextActionDue", "comp", "notes"] as const;
 
-export function planMerge(
-  current: C3Document,
-  input: ImportInput,
-  options: { now?: string; newId?: () => string } = {},
-): MergePlan {
+export function planMerge(current: C3Document, input: ImportInput, options: MergeOptions = {}): MergePlan {
   const now = options.now ?? new Date().toISOString();
   const makeId = options.newId ?? (() => crypto.randomUUID());
   const add = input.kind === "backup" ? backupToAdditions(input.doc) : input.additions;
@@ -287,6 +338,7 @@ export function planMerge(
     newOpportunities: [],
     updatedOpportunities: [],
     unchangedOpportunities: 0,
+    possibleMatches: [],
     newEvents: 0,
     newInterviews: 0,
     newContacts: 0,
@@ -374,12 +426,21 @@ export function planMerge(
 
   const closedStages = new Set(current.workspace.stageConfig.stages.filter((st) => st.group === "closed").map((st) => st.id));
 
-  for (const o of add.opportunities) {
+  for (const [index, o] of add.opportunities.entries()) {
     const contactIds = o.contactRefs.map((r) => contactIdByRef.get(r)!);
     const resumeVersionId = o.resumeRef ? resumeIdByRef.get(o.resumeRef) : undefined;
-    const existing = opportunities.find(
+    let existing = opportunities.find(
       (x) => norm(x.company) === norm(o.company) && norm(x.roleTitle) === norm(o.roleTitle),
     );
+    if (!existing) {
+      // Only cards tracked before this import, read in their latest form.
+      const possible = findPossibleMatch(current.opportunities, o);
+      if (possible) {
+        const choice = options.resolutions?.[index] ?? "existing";
+        summary.possibleMatches.push({ index, incoming: label(o), existingId: possible.id, existingLabel: label(possible), choice });
+        if (choice === "existing") existing = opportunities.find((x) => x.id === possible.id);
+      }
+    }
 
     if (existing) {
       const patch: Partial<Opportunity> = {};
@@ -427,9 +488,10 @@ export function planMerge(
   return { ok: true, doc: valid.doc, summary };
 }
 
-/** True when a merge would change nothing. */
+/** True when a merge would change nothing and there's no duplicate choice to offer. */
 export function isEmptyMerge(s: MergeSummary): boolean {
   return (
+    s.possibleMatches.length === 0 &&
     s.newOpportunities.length === 0 &&
     s.updatedOpportunities.length === 0 &&
     s.newContacts === 0 &&

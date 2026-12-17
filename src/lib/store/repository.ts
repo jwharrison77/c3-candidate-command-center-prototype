@@ -20,7 +20,7 @@ import {
   type WorkspaceSettings,
 } from "@/lib/schema";
 import { defaultNextMoveForStage, nextMoveAfterMove } from "@/lib/derive";
-import { planMerge, type ImportInput, type MergePlan, type MergeSummary } from "@/lib/merge";
+import { planMerge, type ImportInput, type MatchResolutions, type MergePlan, type MergeSummary } from "@/lib/merge";
 import { createMemoryDocumentStore, type DocumentStore } from "./storage";
 import { generateChecklist, type NewTask, type StartDetails } from "@/lib/onboarding/checklist";
 import { assertNotSensitive } from "@/lib/onboarding/sensitive";
@@ -196,16 +196,17 @@ export class Repository {
   }
 
   /** Preview a merge import against the current data without saving anything. */
-  previewMerge(input: ImportInput): MergePlan {
-    return planMerge(this.doc, input);
+  previewMerge(input: ImportInput, resolutions?: MatchResolutions): MergePlan {
+    return planMerge(this.doc, input, { resolutions });
   }
 
   /**
    * Add imported records to the current data. Re-plans against the latest
    * document, so changes made since the preview (e.g. in another tab) are kept.
+   * `resolutions` carries the person's choice for each possible duplicate.
    */
-  mergeImport(input: ImportInput): MergeSummary {
-    const plan = planMerge(this.doc, input);
+  mergeImport(input: ImportInput, resolutions?: MatchResolutions): MergeSummary {
+    const plan = planMerge(this.doc, input, { resolutions });
     if (!plan.ok) throw new Error(plan.error);
     this.commit(plan.doc);
     return plan.summary;

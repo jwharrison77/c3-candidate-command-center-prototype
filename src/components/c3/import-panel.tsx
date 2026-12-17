@@ -14,7 +14,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { TextArea } from "@/components/c3/field";
-import { isEmptyMerge, parseImportJson, type ImportInput, type MergeSummary } from "@/lib/merge";
+import {
+  isEmptyMerge,
+  parseImportJson,
+  type ImportInput,
+  type MatchChoice,
+  type MatchResolutions,
+  type MergeSummary,
+} from "@/lib/merge";
 import type { C3Document } from "@/lib/schema";
 import { useC3 } from "@/lib/store/context";
 
@@ -22,7 +29,7 @@ type Mode = "add" | "replace";
 type Source = "file" | "paste";
 type Pending =
   | { kind: "replace"; doc: C3Document; name: string }
-  | { kind: "merge"; input: ImportInput; summary: MergeSummary; name: string };
+  | { kind: "merge"; input: ImportInput; summary: MergeSummary; name: string; resolutions: MatchResolutions };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -96,7 +103,18 @@ export function ImportPanel() {
       if (source === "file") clearFile();
       return;
     }
-    setPending({ kind: "merge", input, summary: plan.summary, name });
+    setPending({ kind: "merge", input, summary: plan.summary, name, resolutions: {} });
+  };
+
+  /** Re-plan with the person's choice for one possible duplicate, so the counts stay live. */
+  const choose = (index: number, choice: MatchChoice) => {
+    if (!pending || pending.kind !== "merge" || !repo) return;
+    const resolutions = { ...pending.resolutions, [index]: choice };
+    const plan = repo.previewMerge(pending.input, resolutions);
+    if (!plan.ok) return setError({ text: `${plan.error} Your current data hasn't changed.`, source: lastSource });
+    setPending({ ...pending, summary: plan.summary, resolutions });
+    const s = plan.summary;
+    announce(`${s.newOpportunities.length} new, ${s.updatedOpportunities.length} updated`);
   };
 
   const close = () => {
@@ -113,7 +131,7 @@ export function ImportPanel() {
         repo.replaceDocument(pending.doc);
         announce(`Imported ${pending.doc.opportunities.length} opportunities.`);
       } else {
-        const summary = repo.mergeImport(pending.input);
+        const summary = repo.mergeImport(pending.input, pending.resolutions);
         announce(mergeMessage(summary));
         if (lastSource === "paste") setPasted("");
       }
@@ -247,7 +265,7 @@ export function ImportPanel() {
               </AlertDialogFooter>
             </>
           ) : pending?.kind === "merge" ? (
-            <MergeReview summary={pending.summary} name={pending.name} onConfirm={confirm} />
+            <MergeReview summary={pending.summary} name={pending.name} onChoose={choose} onConfirm={confirm} />
           ) : null}
         </AlertDialogContent>
       </AlertDialog>
@@ -268,7 +286,18 @@ function Counts({ rows }: { rows: [string, number][] }) {
   );
 }
 
-function MergeReview({ summary: s, name, onConfirm }: { summary: MergeSummary; name: string; onConfirm: () => void }) {
+function MergeReview({
+  summary: s,
+  name,
+  onChoose,
+  onConfirm,
+}: {
+  summary: MergeSummary;
+  name: string;
+  onChoose: (index: number, choice: MatchChoice) => void;
+  onConfirm: () => void;
+}) {
+  const baseId = useId();
   return (
     <>
       <AlertDialogHeader>
@@ -287,6 +316,40 @@ function MergeReview({ summary: s, name, onConfirm }: { summary: MergeSummary; n
           ["New resume versions", s.newResumes],
         ]}
       />
+      {s.possibleMatches.length ? (
+        <section aria-labelledby={`${baseId}-dupes`} className="grid min-w-0 gap-3 rounded-lg border p-4">
+          <h3 id={`${baseId}-dupes`} className="font-semibold">
+            Possible Duplicates
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {s.possibleMatches.length === 1 ? "This looks like a card" : "These look like cards"} you already track: same company, and one role title contains the other. Choose
+            whether to add the new activity to the existing card or create a separate one.
+          </p>
+          {s.possibleMatches.map((m) => (
+            <fieldset key={m.index} className="grid min-w-0 gap-1">
+              <legend className="mb-1 font-medium break-words">{m.incoming}</legend>
+              {(
+                [
+                  ["existing", `Add to Existing: ${m.existingLabel}`],
+                  ["new", "Create New Card"],
+                ] as const
+              ).map(([value, text]) => (
+                <label key={value} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-md px-1">
+                  <input
+                    type="radio"
+                    name={`${baseId}-match-${m.index}`}
+                    value={value}
+                    checked={m.choice === value}
+                    onChange={() => onChoose(m.index, value)}
+                    className="size-4 shrink-0 accent-current"
+                  />
+                  <span className="min-w-0 break-words">{text}</span>
+                </label>
+              ))}
+            </fieldset>
+          ))}
+        </section>
+      ) : null}
       {s.newOpportunities.length ? (
         <div className="grid gap-1 text-sm">
           <h3 className="font-semibold">New</h3>
