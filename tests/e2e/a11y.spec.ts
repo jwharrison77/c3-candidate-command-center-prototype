@@ -3,10 +3,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { buildSeed } from "../../src/lib/seed";
 
 const detailId = buildSeed().opportunities.find((o) => o.company === "Quillfeather Health")!.id;
+const rejectedId = buildSeed().opportunities.find((o) => o.company === "Kestrel Bay Foods")!.id;
 const PAGES: [string, string][] = [
   ["Today", "/?demo=1"],
   ["Pipeline", "/pipeline/?demo=1"],
   ["Opportunity detail", `/opportunity/?id=${detailId}&demo=1`],
+  ["Opportunity detail (rejected, No Action Needed)", `/opportunity/?id=${rejectedId}&demo=1`],
   ["Interviews", "/interviews/?demo=1"],
   ["Pay", "/pay/?demo=1"],
   ["Resumes", "/resumes/?demo=1"],
@@ -105,11 +107,14 @@ for (const scheme of ["light", "dark"] as const) {
           opportunities: [
             { company: "Northwind Example", roleTitle: "PM", stageId: "applied" },
             { company: "Quillfeather Health", roleTitle: "Senior Product Manager", stageId: "applied", notes: "x", events: [{ type: "note", date: "2026-12-04", summary: "Followed up" }] },
+            // A possible duplicate of "Lead PM, Patient Experience", so the Possible Duplicates section is scanned too.
+            { company: "Quillfeather Health", roleTitle: "Lead PM", stageId: "applied", events: [{ type: "note", date: "2026-12-05", summary: "Asked about timing" }] },
           ],
         }),
       );
       await page.getByRole("button", { name: "Review Import" }).click();
       await expect(page.getByRole("alertdialog")).toBeVisible();
+      await expect(page.getByRole("alertdialog").getByRole("heading", { name: "Possible Duplicates" })).toBeVisible();
       await page.waitForTimeout(250);
       expect(await seriousViolations(page)).toEqual([]);
     });

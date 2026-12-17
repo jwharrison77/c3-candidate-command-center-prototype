@@ -38,7 +38,7 @@ test("create, edit, move and close persist across reloads", async ({ page }) => 
   await expect(dialog.getByText("Choose why this opportunity is closed.")).toBeVisible();
   await dialog.getByLabel("Closed Reason (required)").selectOption("Ghosted");
   await dialog.getByRole("button", { name: "Close Opportunity" }).click();
-  await expect(liveRegion(page)).toHaveText("Persistco moved to Closed");
+  await expect(liveRegion(page)).toHaveText("Persistco moved to Closed. Next Move set to No Action Needed");
 
   await page.reload();
   await page.getByRole("tab", { name: /Closed/ }).click();
