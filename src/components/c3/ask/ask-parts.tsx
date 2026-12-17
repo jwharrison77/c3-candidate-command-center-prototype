@@ -73,7 +73,7 @@ const TOOL_LABELS: Record<string, string> = {
   log_event: "Proposed logging activity",
   schedule_interview: "Proposed an interview",
   set_next_action: "Proposed a next action",
-  set_ball_in_court: "Proposed a ball in court change",
+  set_ball_in_court: "Proposed a Next Move change",
   toggle_on_hold: "Proposed an on-hold change",
   create_opportunity: "Proposed a new opportunity",
 };

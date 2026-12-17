@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   AtSign,
   Building2,
+  CircleCheck,
   CircleDot,
   Hand,
   Hourglass,
@@ -20,7 +21,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { quietLabel } from "@/lib/derive";
-import type { BallInCourt, InterviewFormat, Source, StageGroup } from "@/lib/schema";
+import { NEXT_MOVE_LABELS, type BallInCourt, type InterviewFormat, type Source, type StageGroup } from "@/lib/schema";
 
 /**
  * Status indicators. Every one pairs an icon with a text label so meaning
@@ -28,11 +29,12 @@ import type { BallInCourt, InterviewFormat, Source, StageGroup } from "@/lib/sch
  * docs/a11y-contrast.md.
  */
 
-type Tone = "me" | "them" | "stale" | "hold" | "win" | "chip" | "notice";
+type Tone = "me" | "them" | "none" | "stale" | "hold" | "win" | "chip" | "notice";
 
 const TONES: Record<Tone, string> = {
   me: "bg-me-bg text-me-fg",
   them: "bg-them-bg text-them-fg",
+  none: "bg-none-bg text-none-fg",
   stale: "bg-stale-bg text-stale-fg",
   hold: "bg-hold-bg text-hold-fg",
   win: "bg-win-bg text-win-fg",
@@ -65,11 +67,14 @@ export function Pill({
   );
 }
 
-export function BallBadge({ ball }: { ball: BallInCourt }) {
-  return ball === "me" ? (
-    <Pill tone="me" icon={Hand}>Your Move</Pill>
-  ) : (
-    <Pill tone="them" icon={Hourglass}>Waiting on Them</Pill>
+const NEXT_MOVE_ICONS: Record<BallInCourt, LucideIcon> = { me: Hand, them: Hourglass, none: CircleCheck };
+
+/** Next Move: Your Move, Waiting on Them, or No Action Needed (neutral grey). */
+export function NextMoveBadge({ value }: { value: BallInCourt }) {
+  return (
+    <Pill tone={value} icon={NEXT_MOVE_ICONS[value]}>
+      {NEXT_MOVE_LABELS[value]}
+    </Pill>
   );
 }
 

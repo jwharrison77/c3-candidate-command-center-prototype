@@ -5,7 +5,7 @@ import type { DraggableSyntheticListeners } from "@dnd-kit/core";
 import { CalendarClock, GripVertical, Layers, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  BallBadge,
+  NextMoveBadge,
   CelebrationBadge,
   FreshnessBadge,
   HoldBadge,
@@ -102,7 +102,7 @@ export const OpportunityCard = forwardRef<HTMLElement, Props>(function Opportuni
       </h3>
 
       <div className="flex flex-wrap gap-2">
-        <BallBadge ball={opp.ballInCourt} />
+        <NextMoveBadge value={opp.ballInCourt} />
         {stale ? <FreshnessBadge days={quiet} /> : null}
         {opp.onHold ? <HoldBadge /> : null}
         {celebrating.has(opp.id) && stage ? <CelebrationBadge stageName={stage.name} /> : null}

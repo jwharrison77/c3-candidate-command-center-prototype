@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
-  BallBadge,
+  NextMoveBadge,
   CelebrationBadge,
   FormatChip,
   FreshnessBadge,
@@ -62,8 +62,10 @@ import {
   roundProgress,
 } from "@/lib/derive";
 import {
+  BALL_IN_COURT,
   CLOSED_REASONS,
   CONTACT_TYPES,
+  NEXT_MOVE_LABELS,
   RATE_TYPES,
   ROUND_STATUSES,
   SOURCES,
@@ -169,7 +171,7 @@ export function OpportunityDetail({
         )}
         <div className="flex flex-wrap gap-2">
           {stage ? <StageBadge name={stage.name} group={stage.group} /> : null}
-          <BallBadge ball={opp.ballInCourt} />
+          <NextMoveBadge value={opp.ballInCourt} />
           {stale ? <FreshnessBadge days={daysQuiet(doc, opp, now)} /> : null}
           {opp.onHold ? <HoldBadge /> : null}
           {celebrating.has(opp.id) && stage ? <CelebrationBadge stageName={stage.name} /> : null}
@@ -357,11 +359,14 @@ function DetailsForm({ opp, onStageChange }: { opp: Opportunity; onStageChange: 
               )}
             </Field>
           ) : null}
-          <Field label="Ball in Court">
+          <Field label="Next Move">
             {(p) => (
               <NativeSelect {...p} value={val("ballInCourt")} onChange={set("ballInCourt")}>
-                <option value="me">Your Move</option>
-                <option value="them">Waiting on Them</option>
+                {BALL_IN_COURT.map((v) => (
+                  <option key={v} value={v}>
+                    {NEXT_MOVE_LABELS[v]}
+                  </option>
+                ))}
               </NativeSelect>
             )}
           </Field>
