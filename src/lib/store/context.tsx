@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { CELEBRATION_STAGES } from "@/lib/derive";
-import { parseDocumentJson, type C3Document, type ClosedReason } from "@/lib/schema";
+import { NEXT_MOVE_LABELS, parseDocumentJson, type C3Document, type ClosedReason } from "@/lib/schema";
 import { buildSeed } from "@/lib/seed";
 import { Repository, type LoadState } from "./repository";
 import {
@@ -238,9 +238,10 @@ export function useActions() {
       move: (id: string, stageId: string, reason?: ClosedReason) =>
         guard(
           (r) => r.moveOpportunity(id, stageId, reason),
-          ({ opportunity, from, to }) => {
+          ({ opportunity, from, to, nextMoveSetTo }) => {
             if (CELEBRATION_STAGES.has(to.id) && from?.id !== to.id) celebrate(opportunity.id);
-            return `${opportunity.company} moved to ${to.name}`;
+            const moved = `${opportunity.company} moved to ${to.name}`;
+            return nextMoveSetTo ? `${moved}. Next Move set to ${NEXT_MOVE_LABELS[nextMoveSetTo]}` : moved;
           },
         ),
       toggleHold: (id: string, onHold: boolean, resumeDate?: string) =>

@@ -37,7 +37,11 @@ const baseRecord = {
 export const WORKSPACE_TYPES = ["candidate", "agency"] as const;
 export const SOURCES = ["LinkedIn", "Email", "ATS", "Referral", "Direct", "Other"] as const;
 export const WORK_MODES = ["Remote", "Hybrid", "Onsite"] as const;
-export const BALL_IN_COURT = ["me", "them"] as const;
+/**
+ * Next Move (stored as `ballInCourt` so older backups keep loading): whose step
+ * it is. "none" means nothing is pending, usually because the card is closed.
+ */
+export const BALL_IN_COURT = ["me", "them", "none"] as const;
 export const CLOSED_REASONS = ["Withdrew", "Ghosted", "Role filled", "Other"] as const;
 export const ROUND_STATUSES = ["upcoming", "done", "skipped"] as const;
 export const RATE_TYPES = ["salary", "hourly", "contract"] as const;
@@ -68,6 +72,12 @@ export const STAGE_GROUPS = ["prospecting", "active", "placed", "closed"] as con
 export type Source = (typeof SOURCES)[number];
 export type WorkMode = (typeof WORK_MODES)[number];
 export type BallInCourt = (typeof BALL_IN_COURT)[number];
+/** The one place Next Move values get their visible labels. */
+export const NEXT_MOVE_LABELS: Record<BallInCourt, string> = {
+  me: "Your Move",
+  them: "Waiting on Them",
+  none: "No Action Needed",
+};
 export type ClosedReason = (typeof CLOSED_REASONS)[number];
 export type RoundStatus = (typeof ROUND_STATUSES)[number];
 export type RateType = (typeof RATE_TYPES)[number];
@@ -446,8 +456,31 @@ export function parseDocumentJson(raw: string): ParseResult {
 export function migrateDocument(data: unknown): unknown {
   if (!data || typeof data !== "object" || Array.isArray(data)) return data;
   const d = data as Record<string, unknown>;
-  if (d.schemaVersion === 1) return { ...d, schemaVersion: 2, onboardingTasks: [] };
-  return data;
+  const versioned = d.schemaVersion === 1 ? { ...d, schemaVersion: 2, onboardingTasks: [] } : d;
+  return migrateNextMove(versioned);
+}
+
+/**
+ * Next Move gained "none" (No Action Needed). Documents written before then
+ * have no "none" anywhere, so their closed cards still say "me" or "them":
+ * set those to "none". Once any card is "none" the document is current and
+ * this leaves it alone, so a value the person later changes by hand sticks.
+ * Idempotent, and it never touches cards outside the Closed group.
+ */
+function migrateNextMove(d: Record<string, unknown>): Record<string, unknown> {
+  const opps = d.opportunities;
+  const stages = (d.workspace as { stageConfig?: { stages?: unknown } } | undefined)?.stageConfig?.stages;
+  if (!Array.isArray(opps) || !Array.isArray(stages)) return d;
+  const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object";
+  if (opps.some((o) => record(o) && o.ballInCourt === "none")) return d;
+  const closed = new Set(stages.filter((s) => record(s) && s.group === "closed").map((s) => (s as { id: unknown }).id));
+  let changed = false;
+  const next = opps.map((o) => {
+    if (!record(o) || !closed.has(o.stageId) || o.ballInCourt === "none") return o;
+    changed = true;
+    return { ...o, ballInCourt: "none" };
+  });
+  return changed ? { ...d, opportunities: next } : d;
 }
 
 export function validateDocument(input: unknown): ParseResult {

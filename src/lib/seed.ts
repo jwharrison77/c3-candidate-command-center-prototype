@@ -239,15 +239,15 @@ export function buildSeed(now: Date = new Date()): C3Document {
   ev(orchard, "offer", 9, "Signed a 3-month fractional engagement.", "Email");
 
   // --- Closed ---------------------------------------------------------------
-  const kestrel = opp({ company: "Kestrel Bay Foods", roleTitle: "Senior PM, E-commerce", stageId: STAGE_IDS.rejected, source: "ATS", atsName: "Ashby", ballInCourt: "them", resumeVersionId: rGrowth.id, updatedDaysAgo: 9 });
+  const kestrel = opp({ company: "Kestrel Bay Foods", roleTitle: "Senior PM, E-commerce", stageId: STAGE_IDS.rejected, source: "ATS", atsName: "Ashby", ballInCourt: "none", resumeVersionId: rGrowth.id, updatedDaysAgo: 9 });
   ev(kestrel, "applied", 21, "Applied via the job board.", "ATS");
   ev(kestrel, "rejection", 9, "Automated rejection email.", "Email");
 
-  const brightmoor = opp({ company: "Brightmoor Studios", roleTitle: "PM, Games Platform", stageId: STAGE_IDS.closed, closedReason: "Ghosted", source: "LinkedIn", ballInCourt: "them", resumeVersionId: rGrowth.id, updatedDaysAgo: 25 });
+  const brightmoor = opp({ company: "Brightmoor Studios", roleTitle: "PM, Games Platform", stageId: STAGE_IDS.closed, closedReason: "Ghosted", source: "LinkedIn", ballInCourt: "none", resumeVersionId: rGrowth.id, updatedDaysAgo: 25 });
   ev(brightmoor, "applied", 35, "Applied on LinkedIn.", "LinkedIn");
   ev(brightmoor, "screen", 28, "Screen with the recruiter, then silence.", "Phone");
 
-  const juniper = opp({ company: "Juniper Ridge Energy", roleTitle: "Senior PM, Grid Software", stageId: STAGE_IDS.closed, closedReason: "Withdrew", source: "Email", ballInCourt: "them", updatedDaysAgo: 15 });
+  const juniper = opp({ company: "Juniper Ridge Energy", roleTitle: "Senior PM, Grid Software", stageId: STAGE_IDS.closed, closedReason: "Withdrew", source: "Email", ballInCourt: "none", updatedDaysAgo: 15 });
   ev(juniper, "outreach", 22, "Recruiter outreach.", "Email");
   ev(juniper, "note", 15, "Withdrew: role requires relocation.", "Email");
 

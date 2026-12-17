@@ -57,7 +57,7 @@ export type DebriefToolResult = z.output<typeof debriefToolSchema>;
 
 const DESCRIPTIONS: Record<string, string> = {
   search_opportunities:
-    "Find the person's tracked opportunities (job applications). Filters combine. ballInCourt 'me' means the person owes the next step; 'them' means they're waiting on the employer. Today's 'Your Move' list is ballInCourt 'me', onHold false, openOnly true. 'Going quiet' is ballInCourt 'them', onHold false, staleOnly true. Closed opportunities are left out unless includeClosed is true or a stage filter is given.",
+    "Find the person's tracked opportunities (job applications). Filters combine. ballInCourt is the Next Move field: 'me' (Your Move) means the person owes the next step; 'them' (Waiting on Them) means they're waiting on the employer; 'none' (No Action Needed) means nothing is pending, usually because the opportunity is closed. Today's 'Your Move' list is ballInCourt 'me', onHold false, openOnly true. 'Going quiet' is ballInCourt 'them', onHold false, staleOnly true. Closed opportunities are left out unless includeClosed is true or a stage filter is given.",
   get_opportunity: "Full details for one opportunity: stage, next action, interview rounds, contacts (names and titles only), notes, and comp unless the person has hidden it.",
   list_events: "Activity history (emails, calls, applications, interviews, offers), newest first. Optionally for one opportunity and since an ISO date.",
   list_interviews: "Scheduled interviews with their round, time, format, interviewers and prep notes.",
@@ -69,13 +69,14 @@ const DESCRIPTIONS: Record<string, string> = {
   schedule_interview:
     "Propose scheduling an interview. start is an ISO date-time with the person's timezone offset, worked out from the current time given in the message. Nothing changes until the person approves.",
   set_next_action: "Propose setting an opportunity's next action and optional due date (YYYY-MM-DD). Nothing changes until the person approves.",
-  set_ball_in_court: "Propose changing whose move it is. Nothing changes until the person approves.",
+  set_ball_in_court:
+    "Propose changing the Next Move (ballInCourt): 'me' (Your Move), 'them' (Waiting on Them) or 'none' (No Action Needed: nothing pending, usually closed). Moving to a Closed stage sets 'none' automatically, so don't propose it separately. Nothing changes until the person approves.",
   toggle_on_hold: "Propose pausing or resuming an opportunity, with an optional resume date (YYYY-MM-DD). Nothing changes until the person approves.",
   create_opportunity: "Propose adding a new opportunity. Nothing changes until the person approves.",
   build_report:
     "Show the person a chart and table. C3 computes every number from their data; you only choose the spec. Use for questions like 'which resume is getting responses' or 'how many applications by source'.",
   prep_brief:
-    "Give the person an interview prep brief. Use only facts from the tool results (their own notes, timeline and contacts) for the snapshot, recap, people and open loops. Exactly 5 likely questions for this round and exactly 3 questions to ask. Open loops are things where the ball is in the person's court.",
+    "Give the person an interview prep brief. Use only facts from the tool results (their own notes, timeline and contacts) for the snapshot, recap, people and open loops. Exactly 5 likely questions for this round and exactly 3 questions to ask. Open loops are things where the Next Move is the person's (ballInCourt 'me').",
   answer:
     "Give the person your final answer. Always finish with this tool. citedOpportunityIds lists the ids of the opportunities your answer relies on, taken from tool results. Plain sentences; short lists start lines with '- '.",
   draft_message: "Return a short follow-up message draft. The person edits and sends it themselves.",

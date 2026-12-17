@@ -372,6 +372,8 @@ export function planMerge(
     return { addedEvents, addedInterviews };
   };
 
+  const closedStages = new Set(current.workspace.stageConfig.stages.filter((st) => st.group === "closed").map((st) => st.id));
+
   for (const o of add.opportunities) {
     const contactIds = o.contactRefs.map((r) => contactIdByRef.get(r)!);
     const resumeVersionId = o.resumeRef ? resumeIdByRef.get(o.resumeRef) : undefined;
@@ -411,6 +413,8 @@ export function planMerge(
       interviewRounds: toRounds(o),
       // The Closed stage always carries a reason; other stages never do.
       closedReason: o.stageId === STAGE_IDS.closed ? (o.closedReason ?? "Other") : undefined,
+      // Nothing is pending on a closed card.
+      ballInCourt: closedStages.has(o.stageId) ? "none" : o.ballInCourt,
     };
     opportunities.push(created);
     addActivity(created, o);

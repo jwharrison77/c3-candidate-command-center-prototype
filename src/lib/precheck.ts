@@ -70,6 +70,7 @@ export function precheck(doc: C3Document, opp: Opportunity, targetStageId: strin
     }
   }
 
+  // Only "me" has an open step; "none" is treated like "them".
   if (opp.ballInCourt === "me" && (opp.nextAction || opp.nextActionDue)) {
     out.push({
       id: "your-move",
@@ -77,7 +78,7 @@ export function precheck(doc: C3Document, opp: Opportunity, targetStageId: strin
       title: "You still have a next step open here",
       why: opp.nextAction
         ? `Your next action is "${opp.nextAction}". Finish it or clear it so it doesn't linger on Today.`
-        : "The ball is in your court. Finish or clear the next step so it doesn't linger on Today.",
+        : "It's your move. Finish or clear the next step so it doesn't linger on Today.",
       fix: { label: "Review Next Action", href: `${page}#details-${opp.id}` },
     });
   }

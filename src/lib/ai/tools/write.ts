@@ -1,14 +1,16 @@
 import { z } from "zod";
-import { EVENT_TYPE_LABELS, findStage, formatDate, formatDateTimeWithZone, parseDue } from "@/lib/derive";
+import { EVENT_TYPE_LABELS, findStage, formatDate, formatDateTimeWithZone, nextMoveAfterMove, parseDue } from "@/lib/derive";
 import {
   BALL_IN_COURT,
   benefitsExplanationSchema,
   CLOSED_REASONS,
   EVENT_TYPES,
   INTERVIEW_FORMATS,
+  NEXT_MOVE_LABELS,
   SOURCES,
   STAGE_IDS,
   WORK_MODES,
+  type BallInCourt,
   type C3Document,
 } from "@/lib/schema";
 import type { Repository } from "@/lib/store/repository";
@@ -148,7 +150,7 @@ export interface ChangeDescription {
 }
 
 const NONE = "None";
-const ballText = (b: string) => (b === "me" ? "Your Move" : "Waiting on Them");
+const ballText = (b: string) => NEXT_MOVE_LABELS[b as BallInCourt] ?? b;
 const dueText = (d?: string) => (d ? formatDate(parseDue(d)) : NONE);
 const clip = (s: string, n = 160) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -160,12 +162,17 @@ export function describeOp(doc: C3Document, op: Op): ChangeDescription {
     case "move_stage": {
       const changes: FieldChange[] = [{ field: "Stage", before: opp ? stageName(opp.stageId) : NONE, after: stageName(op.stageId) }];
       if (op.stageId === STAGE_IDS.closed) changes.push({ field: "Closed Reason", before: opp?.closedReason ?? NONE, after: op.closedReason ?? "Choose a reason" });
+      const to = findStage(doc, op.stageId);
+      if (opp && to) {
+        const next = nextMoveAfterMove(opp.ballInCourt, findStage(doc, opp.stageId), to);
+        if (next !== opp.ballInCourt) changes.push({ field: "Next Move", before: ballText(opp.ballInCourt), after: ballText(next) });
+      }
       return { target, title: "Move to another stage", changes };
     }
     case "log_event": {
       const when = op.date ? formatDateTimeWithZone(new Date(op.date)) : "now";
       const changes: FieldChange[] = [{ field: "New Activity", before: NONE, after: `${EVENT_TYPE_LABELS[op.type]}, ${when}: ${clip(op.summary)}` }];
-      if (op.ballInCourt && opp && op.ballInCourt !== opp.ballInCourt) changes.push({ field: "Ball in Court", before: ballText(opp.ballInCourt), after: ballText(op.ballInCourt) });
+      if (op.ballInCourt && opp && op.ballInCourt !== opp.ballInCourt) changes.push({ field: "Next Move", before: ballText(opp.ballInCourt), after: ballText(op.ballInCourt) });
       return { target, title: "Log activity", changes };
     }
     case "schedule_interview": {
@@ -187,7 +194,7 @@ export function describeOp(doc: C3Document, op: Op): ChangeDescription {
         ],
       };
     case "set_ball_in_court":
-      return { target, title: "Change whose move it is", changes: [{ field: "Ball in Court", before: opp ? ballText(opp.ballInCourt) : NONE, after: ballText(op.ballInCourt) }] };
+      return { target, title: "Change whose move it is", changes: [{ field: "Next Move", before: opp ? ballText(opp.ballInCourt) : NONE, after: ballText(op.ballInCourt) }] };
     case "toggle_on_hold": {
       const changes: FieldChange[] = [{ field: "On Hold", before: opp?.onHold ? "Yes" : "No", after: op.onHold ? "Yes" : "No" }];
       if (op.onHold) changes.push({ field: "Resume On", before: dueText(opp?.onHoldResumeDate), after: dueText(op.resumeDate) });
@@ -273,7 +280,7 @@ export function editFields(doc: C3Document, op: Op): EditField[] {
         { key: "due", label: "Due", type: "date", optional: true },
       ];
     case "set_ball_in_court":
-      return [{ key: "ballInCourt", label: "Ball in Court", type: "select", options: opt(BALL_IN_COURT, ballText) }];
+      return [{ key: "ballInCourt", label: "Next Move", type: "select", options: opt(BALL_IN_COURT, ballText) }];
     case "toggle_on_hold":
       return [
         { key: "onHold", label: "On Hold", type: "checkbox" },

@@ -47,7 +47,7 @@ export const CELEBRATION_STAGES: ReadonlySet<string> = new Set([
 ]);
 
 // ---------------------------------------------------------------------------
-// Ball in court and freshness
+// Next Move and freshness
 // ---------------------------------------------------------------------------
 
 const EMPLOYER_SIDE_TYPES: ReadonlySet<EventType> = new Set([
@@ -60,14 +60,34 @@ const EMPLOYER_SIDE_TYPES: ReadonlySet<EventType> = new Set([
 ]);
 
 /**
- * Default ball-in-court change when logging an event. Employer-side activity
- * puts the ball in your court; applying puts it in theirs. Other types leave it
- * unchanged. The event form shows this as an editable default.
+ * Default Next Move change when logging an event. Employer-side activity
+ * makes it your move; applying means waiting on them; a rejection means no
+ * action is needed. Other types leave it unchanged. The event form shows this
+ * as an editable default.
  */
 export function defaultBallForEvent(type: EventType): BallInCourt | undefined {
   if (type === "applied") return "them";
+  if (type === "rejection") return "none";
   if (EMPLOYER_SIDE_TYPES.has(type)) return "me";
   return undefined;
+}
+
+/** Next Move a new opportunity starts with: waiting after applying, nothing for closed, otherwise your move. */
+export function defaultNextMoveForStage(doc: C3Document | null | undefined, stageId: string): BallInCourt {
+  if (doc && findStage(doc, stageId)?.group === "closed") return "none";
+  return stageId === STAGE_IDS.applied ? "them" : "me";
+}
+
+/**
+ * Next Move after a stage change. Into the Closed group: nothing is pending.
+ * Out of Closed into Prospecting or Active: the person decides what's next.
+ * Anything else (including Placed, which still has onboarding tasks) keeps
+ * the current value.
+ */
+export function nextMoveAfterMove(current: BallInCourt, from: Stage | undefined, to: Stage): BallInCourt {
+  if (to.group === "closed") return "none";
+  if (from?.group === "closed" && (to.group === "prospecting" || to.group === "active")) return "me";
+  return current;
 }
 
 export function eventsFor(doc: C3Document, opportunityId: string): C3Event[] {
@@ -177,6 +197,7 @@ export function computeToday(doc: C3Document, now: Date): TodayData {
 
   const open = doc.opportunities.filter((o) => isOpen(doc, o) && !o.onHold);
 
+  // "none" (No Action Needed) cards never appear in either list.
   const yourMove = open
     .filter((o) => o.ballInCourt === "me")
     .sort((a, b) => {

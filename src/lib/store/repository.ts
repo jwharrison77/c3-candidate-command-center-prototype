@@ -19,6 +19,7 @@ import {
   type Stage,
   type WorkspaceSettings,
 } from "@/lib/schema";
+import { defaultNextMoveForStage, nextMoveAfterMove } from "@/lib/derive";
 import { planMerge, type ImportInput, type MergePlan, type MergeSummary } from "@/lib/merge";
 import { createMemoryDocumentStore, type DocumentStore } from "./storage";
 import { generateChecklist, type NewTask, type StartDetails } from "@/lib/onboarding/checklist";
@@ -80,7 +81,7 @@ export type NewOpportunityInput = Pick<Opportunity, "company" | "roleTitle"> &
 export type OpportunityPatch = Partial<Omit<Opportunity, Timestamps>>;
 
 export type NewEventInput = Omit<C3Event, Timestamps> & {
-  /** If set, the opportunity's ball in court is updated alongside the event. */
+  /** If set, the opportunity's Next Move is updated alongside the event. */
   setBallInCourt?: BallInCourt;
 };
 
@@ -93,7 +94,10 @@ export interface MoveResult {
   opportunity: Opportunity;
   from: Stage | undefined;
   to: Stage;
+  /** Set when the move changed Next Move automatically, for the announcement. */
+  nextMoveSetTo?: BallInCourt;
 }
+
 
 type Listener = () => void;
 
@@ -238,14 +242,16 @@ export class Repository {
   createOpportunity(input: NewOpportunityInput): Opportunity {
     const doc = this.doc;
     const now = nowIso();
+    const stageId = input.stageId ?? STAGE_IDS.applied;
     const opp: Opportunity = {
-      stageId: STAGE_IDS.applied,
       source: "Other",
-      ballInCourt: "them",
       onHold: false,
       contactIds: [],
       interviewRounds: createRounds(doc.workspace.settings.defaultRounds),
       ...input,
+      stageId,
+      // Closed cards start with No Action Needed; otherwise keep the old default.
+      ballInCourt: input.ballInCourt ?? (defaultNextMoveForStage(doc, stageId) === "none" ? "none" : "them"),
       id: newId(),
       createdAt: now,
       updatedAt: now,
@@ -272,8 +278,10 @@ export class Repository {
       ...o,
       stageId,
       closedReason: stageId === STAGE_IDS.closed ? closedReason : undefined,
+      ballInCourt: nextMoveAfterMove(o.ballInCourt, from, to),
     }));
-    return { opportunity, from, to };
+    const nextMoveSetTo = before && opportunity.ballInCourt !== before.ballInCourt ? opportunity.ballInCourt : undefined;
+    return { opportunity, from, to, nextMoveSetTo };
   }
 
   setOnHold(id: string, onHold: boolean, resumeDate?: string): Opportunity {

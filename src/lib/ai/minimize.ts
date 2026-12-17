@@ -1,5 +1,5 @@
 import { compSummary, daysQuiet, findStage } from "@/lib/derive";
-import type { C3Document, Opportunity } from "@/lib/schema";
+import type { BallInCourt, C3Document, Opportunity } from "@/lib/schema";
 
 /**
  * Data minimization. Tool results are built here, field by field, so the model
@@ -23,6 +23,13 @@ export function oppLabel(o: Pick<Opportunity, "company" | "roleTitle">): string 
   return `${o.company}, ${o.roleTitle}`;
 }
 
+/** Next Move (stored as ballInCourt), spelled out for the model. */
+const NEXT_MOVE_TEXT: Record<BallInCourt, string> = {
+  me: "me (Your Move: the person's move)",
+  them: "them (Waiting on Them: waiting on the employer)",
+  none: "none (No Action Needed: nothing pending, usually closed)",
+};
+
 /** The short form used in search results and as citation targets. */
 export function oppSummary(doc: C3Document, o: Opportunity, now: Date, hideComp: boolean) {
   const resume = doc.resumeVersions.find((r) => r.id === o.resumeVersionId);
@@ -33,7 +40,7 @@ export function oppSummary(doc: C3Document, o: Opportunity, now: Date, hideComp:
     stage: findStage(doc, o.stageId)?.name ?? o.stageId,
     stageId: o.stageId,
     stageGroup: findStage(doc, o.stageId)?.group,
-    ballInCourt: o.ballInCourt === "me" ? "me (the person's move)" : "them (waiting on the employer)",
+    ballInCourt: NEXT_MOVE_TEXT[o.ballInCourt],
     nextAction: redact(o.nextAction, hideComp),
     nextActionDue: o.nextActionDue,
     onHold: o.onHold,
